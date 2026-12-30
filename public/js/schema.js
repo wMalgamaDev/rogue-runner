@@ -63,6 +63,24 @@ export const ENTITY_KINDS = {
         hasSpawnWeight: true,
         defaultSize: { w: 80, h: 80 },
         defaultHit: { w: 0, h: 0, x: 0, y: 0 }
+    },
+    enemy: {
+        badge: 'ВРАГ',
+        optionLabel: 'Враг (босс/дуэль)',
+        isSurface: false,
+        hasHitbox: true,
+        hasSpawnWeight: true,
+        defaultSize: { w: 140, h: 170 },
+        defaultHit: { w: 110, h: 150, x: 0, y: 0 }
+    },
+    projectile: {
+        badge: 'СНАРЯД',
+        optionLabel: 'Снаряд врага',
+        isSurface: false,
+        hasHitbox: true,
+        hasSpawnWeight: true,
+        defaultSize: { w: 75, h: 75 },
+        defaultHit: { w: 65, h: 60, x: 0, y: 0 }
     }
 };
 
@@ -108,6 +126,18 @@ export const SETTINGS_SCHEMA = {
         { section: 'Отладка и тени', key: 'shadowAlpha', label: 'Прозрачность теней (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.55 },
         { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false },
         { section: 'Отладка и тени', key: 'showFps', label: 'Показывать счётчик FPS', type: 'checkbox', default: true }
+    ],
+    combat: [
+        { section: 'Встречи с врагами', key: 'encounterMinSec', label: 'Мин. время до врага (сек)', type: 'number', min: 0, max: 300, step: 0.5, default: 30 },
+        { section: 'Встречи с врагами', key: 'encounterMaxSec', label: 'Макс. время до врага (сек)', type: 'number', min: 0, max: 300, step: 0.5, default: 60 },
+        { section: 'Встречи с врагами', key: 'stopTilesBeforeEnemy', label: 'Остановка за N тайлов до врага', type: 'number', min: 1, max: 30, step: 0.5, default: 8 },
+        { section: 'Встречи с врагами', key: 'stopSmoothness', label: 'Плавность остановки (0.02-1)', type: 'number', min: 0.02, max: 1, step: 0.02, default: 0.15 },
+        { section: 'Встречи с врагами', key: 'safeTilesBeforeEnemy', label: 'Чистая зона перед врагом (тайлов)', type: 'number', min: 0, max: 30, step: 1, default: 6 },
+        { section: 'Встречи с врагами', key: 'reflectSpeedMult', label: 'Скорость отражённого снаряда (x)', type: 'number', min: 0.5, max: 5, step: 0.1, default: 1.5 },
+        { section: 'Встречи с врагами', key: 'clearObstaclesOnBattle', label: 'Убирать препятствия при бое', type: 'checkbox', default: true },
+        { section: 'Полоска HP врага', key: 'hpBarWidth', label: 'Ширина полоски HP (px)', type: 'number', min: 40, max: 400, step: 5, default: 120 },
+        { section: 'Полоска HP врага', key: 'hpBarHeight', label: 'Высота полоски HP (px)', type: 'number', min: 4, max: 60, step: 2, default: 14 },
+        { section: 'Полоска HP врага', key: 'hpBarOffsetY', label: 'Отступ HP над врагом (px)', type: 'number', min: 0, max: 200, step: 5, default: 20 }
     ]
 };
 
@@ -128,6 +158,7 @@ export function createEntityTemplate(kind, label, custom = true, overrides = {})
         hitX: meta.defaultHit.x,
         hitY: meta.defaultHit.y,
         frames: [],
+        ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge' } : {}),
         ...overrides
     };
 }
@@ -144,10 +175,11 @@ export function buildDefaultConfig() {
     return {
         atlasFile: '',
         fps: 10,
-        showHitboxes: false,
+        showHitboxes: true,
         world: buildDefaultGroup('world'),
         physics: buildDefaultGroup('physics'),
         spawn: buildDefaultGroup('spawn'),
+        combat: buildDefaultGroup('combat'),
         entities: {
             player_run: createEntityTemplate('player', 'Игрок: Бег (run)', false),
             player_jump: createEntityTemplate('player', 'Игрок: Прыжок (jump)', false, { hitH: 85 }),
@@ -158,7 +190,12 @@ export function buildDefaultConfig() {
             coin: createEntityTemplate('coin', 'Монетка', false, { spawnWeight: 75 }),
             floor_tile: createEntityTemplate('floor', 'Тайл пола (Базовый)', false, { spawnWeight: 100 }),
             wall_tile: createEntityTemplate('wall', 'Тайл стены (Базовый)', false, { spawnWeight: 100 }),
-            ceiling_tile: createEntityTemplate('ceiling', 'Тайл потолка (Базовый)', false, { spawnWeight: 100 })
+            ceiling_tile: createEntityTemplate('ceiling', 'Тайл потолка (Базовый)', false, { spawnWeight: 100 }),
+            custom_floor_1798659817539: createEntityTemplate('floor', 'Новый (ТАЙЛ ПОЛА)', true, { spawnWeight: 50 }),
+            enemy_guardian: createEntityTemplate('enemy', 'Страж Тоннеля', false, { spawnWeight: 100, maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 15 }),
+            proj_low: createEntityTemplate('projectile', 'Снаряд: Низкий (прыжок)', false, { spawnWeight: 40, projBehavior: 'dodge', drawW: 90, drawH: 55, hitW: 75, hitH: 45, hitY: 0 }),
+            proj_high: createEntityTemplate('projectile', 'Снаряд: Высокий (подкат)', false, { spawnWeight: 40, projBehavior: 'dodge', drawW: 100, drawH: 60, drawX: 0, drawY: 55, hitW: 85, hitH: 55, hitY: 55 }),
+            proj_reflect: createEntityTemplate('projectile', 'Снаряд: Сфера (отразить!)', false, { spawnWeight: 45, projBehavior: 'reflect', drawW: 75, drawH: 75, hitW: 70, hitH: 70, hitY: 10 })
         }
     };
 }

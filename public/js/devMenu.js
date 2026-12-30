@@ -21,6 +21,7 @@ export function initDevMenu() {
     buildKindSelect();
     buildSchemaSections('world', 'worldSettingsContainer', () => livePreviews.renderWorldViewport());
     buildSchemaSections('physics', 'physicsSettingsContainer');
+    buildSchemaSections('combat', 'combatSettingsContainer');
     buildSchemaSections('spawn', 'spawnSettingsContainer', () => livePreviews.renderSpawnViewport());
 
     setupTabs();
@@ -200,6 +201,17 @@ function loadEntityIntoForm() {
     document.getElementById('deleteEntityBtn').classList.toggle('hidden', !ent.custom);
     document.getElementById('spawnWeightField').style.display = meta.hasSpawnWeight ? 'flex' : 'none';
     document.getElementById('hitboxSettingsBlock').style.display = meta.hasHitbox ? 'block' : 'none';
+    document.getElementById('enemySettingsBlock').style.display = ent.kind === 'enemy' ? 'block' : 'none';
+    document.getElementById('projectileSettingsBlock').style.display = ent.kind === 'projectile' ? 'block' : 'none';
+    if (ent.kind === 'enemy') {
+        document.getElementById('entMaxHp').value = ent.maxHp ?? 3;
+        document.getElementById('entAttackInterval').value = ent.attackInterval ?? 1.4;
+        document.getElementById('entProjectileSpeed').value = ent.projectileSpeed ?? 22;
+        document.getElementById('entRewardCoins').value = ent.rewardCoins ?? 10;
+    }
+    if (ent.kind === 'projectile') {
+        document.getElementById('entProjBehavior').value = ent.projBehavior || 'dodge';
+    }
     const surfaceHint = document.getElementById('surfaceVariationHint');
     if (surfaceHint) surfaceHint.style.display = meta.isSurface ? 'block' : 'none';
 
@@ -279,8 +291,16 @@ function bindEntityEvents() {
         ['entHitW', 'hitW', 'int'],
         ['entHitH', 'hitH', 'int'],
         ['entHitX', 'hitX', 'int'],
-        ['entHitY', 'hitY', 'int']
+        ['entHitY', 'hitY', 'int'],
+        ['entMaxHp', 'maxHp', 'int'],
+        ['entAttackInterval', 'attackInterval', 'float'],
+        ['entProjectileSpeed', 'projectileSpeed', 'float'],
+        ['entRewardCoins', 'rewardCoins', 'int']
     ];
+    document.getElementById('entProjBehavior').addEventListener('change', e => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        if (ent) ent.projBehavior = e.target.value;
+    });
 
     bindings.forEach(([id, prop, type]) => {
         document.getElementById(id).addEventListener('input', e => {
@@ -337,9 +357,15 @@ function bindMiscEvents() {
             clearTimeout(timer);
             armed = false;
             btn.textContent = 'СБРАСЫВАЕМ...';
-            await onConfirm();
-            btn.textContent = 'ГОТОВО!';
-            setTimeout(() => { btn.textContent = defaultLabel; }, 1200);
+            try {
+                await onConfirm();
+                btn.textContent = 'ГОТОВО!';
+            } catch (err) {
+                console.error(err);
+                btn.textContent = 'ОШИБКА!';
+            } finally {
+                setTimeout(() => { btn.textContent = defaultLabel; }, 1200);
+            }
         });
     };
 

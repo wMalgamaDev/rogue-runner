@@ -1,21 +1,25 @@
 # Project Context: 2.5D Three.js Sprite Runner (`rogue-runner`)
 
 ## 1. Обзор проекта
-Мобильный браузерный 2.5D бесконечный раннер (HD-2D стиль: аппаратный 3D-коридор на **Three.js** с полом, стенами, потолком и туманом + плоские анимированные 2D-спрайты/billboards в 3D-пространстве).
-Разрабатывается в Termux (Android) с прицелом на упаковку в Android APK через **Capacitor** и оснащён всепокрывающим **Data-Driven Dev-меню** в строгих темно-серых тонах.
-При работе с этим проектом обязательно соблюдать правила из `AI_RULES.md` (CLI-патчи одной командой через heredoc, запрос файлов через `head`, запрет на автокоммиты).
+Мобильный браузерный 2.5D бесконечный раннер с боевыми дуэлями (HD-2D стиль: аппаратный 3D-коридор на **Three.js** с полом, стенами, потолком и туманом + плоские анимированные 2D-спрайты/billboards в 3D-пространстве).
+Рендерится строго в портретном мобильном формате (`9:16` через контейнер `#appShell`), разрабатывается в Termux (Android) с прицелом на упаковку в Android APK через **Capacitor** и оснащён **Data-Driven Dev-меню** в темно-серых тонах.
+При работе с проектом обязательно соблюдать правила из `AI_RULES.md` (CLI-патчи одной командой через heredoc, запрос файлов через `head`, запрет на автокоммиты).
 
 ## 2. Ключевые архитектурные принципы
 1. **Хранение данных на диске (без `localStorage`)**: прогресс (`data/save.json`), полная конфигурация (`data/config.json`) и атласы (`atlases/`) хранятся внутри проекта через REST API `server.js` (с прицелом на замену `storage.js` на `@capacitor/filesystem`).
 2. **Единый источник правды (`public/js/schema.js`)**:
-   * Все категории сущностей (`ENTITY_KINDS`: `player`, `obstacle`, `floor`, `wall`, `ceiling`, `coin`, `decor`) и настройки вкладок (`SETTINGS_SCHEMA`: `world`, `physics`, `spawn`) описаны декларативно только в `schema.js`.
-   * UI-вкладки в `devMenu.js`, миграции дефолтов в `server.js` и проверки типов в `game.js` / `devAtlasCanvas.js` генерируются автоматически из `schema.js`.
-3. **Пиксель-арт и WebGL (Three.js)**:
-   * В `threeTextures.js` используется `THREE.NearestFilter`, `generateMipmaps = false` и размер кратный степени двойки (`64×64`) для повторяющихся текстур поверхностей коридора (`RepeatWrapping`).
-   * В `renderer3d.js` текстуры пола, потолка, левой и правой стен клонируются (`.clone()`), чтобы не перебивать `offset` друг друга.
-   * Библиотека `three` подключается через `<script type="importmap">` по пути `/vendor/three.module.js`, а `server.js` раздаёт всю папку `node_modules/three/build/` по префиксу `/vendor/`.
-   * Дополнительные WebGL-рендереры (живые 3D-вьюпорты в `devPreviews.js`) инициализируются лениво только при открытии Dev-меню.
-4. **Система координат Three.js**:
+   * Все категории сущностей (`ENTITY_KINDS`: `player`, `obstacle`, `floor`, `wall`, `ceiling`, `coin`, `decor`, `enemy`, `projectile`) и группы настроек (`SETTINGS_SCHEMA`: `world`, `physics`, `combat`, `spawn`) описаны декларативно только в `schema.js`.
+   * UI-вкладки в `devMenu.js`, миграции дефолтов в `server.js` и проверки типов в `game.js` / `combat.js` / `devAtlasCanvas.js` генерируются автоматически из `schema.js`.
+3. **Пиксель-арт, производительность и WebGL (Three.js)**:
+   * `TunnelRenderer` использует непрозрачный буфер (`alpha: false`), настраиваемый масштаб разрешения (`renderScale`) и `THREE.NearestFilter` без мипмапов.
+   * В `surfaceAtlas.js` вариации тайлов кэшируются по `state.textureRevision` в текстурные листы с размерами, кратными степени двойки (Power-of-Two), без аллокаций в игровом цикле; без атласа рисуются пиксельные индексы вариаций (`0`, `1`, `2`...).
+   * Библиотека `three` подключается через `<script type="importmap">` по пути `/vendor/three.module.js`, а `server.js` раздаёт папку `node_modules/three/build/` по префиксу `/vendor/`.
+   * Дополнительные WebGL-рендереры (живые портретные `9:16` 3D-вьюпорты в `devPreviews.js`) создаются лениво при открытии Dev-меню и принудительно выгружаются (`dispose()` + `forceContextLoss()`) при его закрытии, чтобы удерживать стабильные 60 FPS.
+4. **Игровой цикл (`deltaTime`) и боевые дуэли (`combat.js`)**:
+   * Вся физика, движение и спавн в `game.js` работают через `deltaTime` (нормированный шаг `dt * 60`).
+   * Каждые `encounterMinSec..encounterMaxSec` секунд бега в коридоре появляется враг (`enemy`); за `safeTilesBeforeEnemy` тайлов прекращается спавн препятствий, а за `stopTilesBeforeEnemy` тайлов до врага игрок плавно замедляется (`stopSmoothness`) и останавливается.
+   * Враг выпускает снаряды (`projectile`) по полосам: от снарядов с `projBehavior: "dodge"` нужно уклоняться (полоса/прыжок/подкат), а снаряды с `projBehavior: "reflect"` при попадании в игрока отражаются обратно во врага и снимают ему HP (отображается 3D-полоской над врагом).
+5. **Система координат Three.js**:
    * Движение вглубь коридора — вдоль отрицательной оси **`-Z`**, вправо — **`+X`**, вверх — **`+Y`**. Камера находится позади игрока (`+Z`) и смотрит в `-Z` через `camera.lookAt()`.
 
 ## 3. Структура проекта
@@ -27,23 +31,24 @@
     ├── CONTEXT.md                 # Этот файл контекста проекта
     ├── data/
     │   ├── save.json              # Прогресс игрока: { highScore, coins, runs }
-    │   └── config.json            # Полный конфиг (world, physics, spawn, entities)
+    │   └── config.json            # Полный конфиг (world, physics, combat, spawn, entities)
     ├── atlases/                   # Загруженные PNG/JPG/WEBP атласы текстур
     └── public/
-        ├── index.html             # Портретный мобильный контейнер (9:16), HUD, 4-вкладочное Dev-меню + importmap + window.onerror
+        ├── index.html             # Портретный мобильный контейнер (9:16), HUD (+FPS), 5-вкладочное Dev-меню + importmap
         └── js/
             ├── schema.js          # ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ: ENTITY_KINDS, SETTINGS_SCHEMA, дефолты
             ├── storage.js         # REST API клиент (/api/save, /api/config, /api/atlases...)
-            ├── state.js           # Живое состояние игры, загрузка атласа, ensureFullConfig()
+            ├── state.js           # Живое состояние игры и боя, загрузка атласа, ensureFullConfig()
             ├── threeTextures.js   # Нарезка пиксельных CanvasTexture (NearestFilter, 64x64 repeat) и фоллбэков
-            ├── surfaceAtlas.js    # Детерминированная генерация вариаций тайлов коридора (статичных, анимированных и фоллбэков с индексом)
-            ├── renderer3d.js      # Класс TunnelRenderer: 3D-коридор, туман, камера, биллборды, 3D-хитбоксы
-            ├── game.js            # Игровой цикл, физика, свайпы/клавиатура, спавн по весам, AABB-коллизии
+            ├── surfaceAtlas.js    # Кэшируемая генерация вариаций тайлов коридора (статичных, анимированных и фоллбэков)
+            ├── renderer3d.js      # Класс TunnelRenderer: 3D-коридор, туман, камера, биллборды, 3D-хитбоксы, полоски HP
+            ├── combat.js          # Боевая система: встречи с врагами, плавная остановка, снаряды (уклонение/отражение)
+            ├── game.js            # Игровой цикл (deltaTime), физика, свайпы/клавиатура, спавн по весам, AABB-коллизии
             ├── devAtlasManager.js # Загрузка, переименование и удаление файлов атласов на сервере
             ├── devAtlasCanvas.js  # 2D-редактор кадров на атласе (Zoom, Drag/Select) и 2D-превью хитбокса
-            ├── devPreviews.js     # Живые 3D-вьюпорты во вкладках МИР/3D и СПАВН/UI (ленивый WebGL)
-            ├── devMenu.js         # Автогенерация вкладок из schema.js и редактор параметров сущностей
-            └── main.js            # Точка входа, ресайз, загрузка save/config/atlases
+            ├── devPreviews.js     # Живые портретные 3D-вьюпорты во вкладках МИР/3D и СПАВН/UI (с выгрузкой WebGL)
+            ├── devMenu.js         # Автогенерация 5 вкладок из schema.js, редактор сущностей/врагов/снарядов, 2-шаговый сброс
+            └── main.js            # Точка входа, ресайз по #appShell, загрузка save/config/atlases
 
 ## 4. Серверные API эндпоинты (`server.js`)
 * `GET /api/save`, `POST /api/save` — чтение/запись `data/save.json`.
@@ -55,5 +60,5 @@
 * `GET /vendor/*` — раздача файлов сборки Three.js из `node_modules/three/build/`.
 
 ## 5. Как расширять игру (Data-Driven)
-* **Новый параметр настройки**: добавить 1 запись в `SETTINGS_SCHEMA` (`world`, `physics` или `spawn`) в `public/js/schema.js`.
-* **Новый тип объекта**: добавить описание в `ENTITY_KINDS` в `public/js/schema.js` и при необходимости обработать столкновение в `public/js/game.js`.
+* **Новый параметр настройки**: добавить 1 запись в `SETTINGS_SCHEMA` (`world`, `physics`, `combat` или `spawn`) в `public/js/schema.js`.
+* **Новый тип объекта / врага / снаряда**: добавить описание в `ENTITY_KINDS` (или создать сущность через Dev-меню) в `public/js/schema.js` и при необходимости обработать в `public/js/game.js` или `public/js/combat.js`.

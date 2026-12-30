@@ -44,6 +44,18 @@
     "godMode": false,
     "showFps": true
   },
+  "combat": {
+    "encounterMinSec": 30,
+    "encounterMaxSec": 60,
+    "stopTilesBeforeEnemy": 8,
+    "stopSmoothness": 0.15,
+    "safeTilesBeforeEnemy": 6,
+    "reflectSpeedMult": 1.5,
+    "clearObstaclesOnBattle": true,
+    "hpBarWidth": 120,
+    "hpBarHeight": 14,
+    "hpBarOffsetY": 20
+  },
   "entities": {
     "player_run": {
       "label": "Игрок: Бег (run)",
@@ -220,6 +232,77 @@
       "hitX": 0,
       "hitY": 0,
       "frames": []
+    },
+    "enemy_guardian": {
+      "label": "Страж Тоннеля",
+      "kind": "enemy",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 170,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 110,
+      "hitH": 150,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "maxHp": 3,
+      "attackInterval": 1.4,
+      "projectileSpeed": 22,
+      "rewardCoins": 15
+    },
+    "proj_low": {
+      "label": "Снаряд: Низкий (прыжок)",
+      "kind": "projectile",
+      "custom": false,
+      "spawnWeight": 40,
+      "scale": 1,
+      "drawW": 90,
+      "drawH": 55,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 75,
+      "hitH": 45,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "projBehavior": "dodge"
+    },
+    "proj_high": {
+      "label": "Снаряд: Высокий (подкат)",
+      "kind": "projectile",
+      "custom": false,
+      "spawnWeight": 40,
+      "scale": 1,
+      "drawW": 100,
+      "drawH": 60,
+      "drawX": 0,
+      "drawY": 55,
+      "hitW": 85,
+      "hitH": 55,
+      "hitX": 0,
+      "hitY": 55,
+      "frames": [],
+      "projBehavior": "dodge"
+    },
+    "proj_reflect": {
+      "label": "Снаряд: Сфера (отразить!)",
+      "kind": "projectile",
+      "custom": false,
+      "spawnWeight": 45,
+      "scale": 1,
+      "drawW": 75,
+      "drawH": 75,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 70,
+      "hitH": 70,
+      "hitX": 0,
+      "hitY": 10,
+      "frames": [],
+      "projBehavior": "reflect"
     }
   }
 }

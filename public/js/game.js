@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { TunnelRenderer } from './renderer3d.js';
+import { resetCombatState, isSpawningBlockedByEnemy, updateCombat, appendCombatRenderItems } from './combat.js';
 
 let mainRenderer = null;
 let scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn;
@@ -42,6 +43,7 @@ export function startGame() {
     state.speed = phys.baseSpeed;
     state.worldDistance = 0;
     state.objects = [];
+    resetCombatState();
 
     state.player.lane = 0;
     state.player.x = 0;
@@ -102,7 +104,7 @@ function spawnRow() {
     const obstacles = allEntities.filter(([, e]) => e.kind === 'obstacle');
     const laneExtras = allEntities.filter(([, e]) => {
         const meta = ENTITY_KINDS[e.kind];
-        return meta && !meta.isSurface && e.kind !== 'player' && e.kind !== 'obstacle';
+        return meta && !meta.isSurface && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile';
     });
 
     const maxObs = Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
@@ -240,9 +242,18 @@ function loop(timestamp) {
         }
     }
 
-    state.score += state.speed * phys.scoreMult * step;
-    state.worldDistance += state.speed * step;
-    state.speed = Math.min(phys.maxSpeed, phys.baseSpeed + state.score * phys.speedGrowth);
+    const isRunnerStopped = Boolean(state.combat?.stopped);
+    const runSpeed = isRunnerStopped
+        ? 0
+        : (state.combat?.active && typeof state.combat.currentRunSpeed === 'number' ? state.combat.currentRunSpeed : state.speed);
+
+    if (!isRunnerStopped) {
+        state.score += runSpeed * phys.scoreMult * step;
+        state.worldDistance += runSpeed * step;
+        if (!state.combat?.active) {
+            state.speed = Math.min(phys.maxSpeed, phys.baseSpeed + state.score * phys.speedGrowth);
+        }
+    }
 
     const nextScoreStr = String(Math.floor(state.score));
     if (nextScoreStr !== lastScoreText) {
@@ -270,10 +281,12 @@ function loop(timestamp) {
     }
     if (player.slideTimer > 0) player.slideTimer = Math.max(0, player.slideTimer - step);
 
-    state.spawnTimer -= state.speed * step;
-    if (state.spawnTimer <= 0) {
-        spawnRow();
-        state.spawnTimer += sCfg.spawnDist;
+    if (!isRunnerStopped) {
+        state.spawnTimer -= state.speed * step;
+        if (state.spawnTimer <= 0) {
+            if (!isSpawningBlockedByEnemy()) spawnRow();
+            state.spawnTimer += sCfg.spawnDist;
+        }
     }
 
     const playerStateKey = getPlayerStateKey();
@@ -281,7 +294,7 @@ function loop(timestamp) {
 
     for (let i = state.objects.length - 1; i >= 0; i--) {
         const obj = state.objects[i];
-        obj.z -= state.speed * step;
+        if (!isRunnerStopped) obj.z -= runSpeed * step;
 
         if (obj.z < player.z + sCfg.collisionDepth && obj.z > player.z - sCfg.collisionDepth) {
             const objEnt = state.gameConfig.entities[obj.entityKey];
@@ -299,6 +312,18 @@ function loop(timestamp) {
         }
         if (obj.z < -100) state.objects.splice(i, 1);
     }
+
+    let battleEndedGame = false;
+    updateCombat({
+        dt,
+        step,
+        player,
+        playerEnt,
+        checkCollisionFn: checkCollision,
+        onGameOver: () => { battleEndedGame = true; gameOver(); },
+        onScoreAdd: (pts) => { state.score += pts; }
+    });
+    if (battleEndedGame) return;
 
     // Формируем список всех 3D-биллбордов для рендера в Three.js
     const renderItems = [
@@ -321,6 +346,8 @@ function loop(timestamp) {
     ];
 
     const t0 = performance.now();
+    appendCombatRenderItems(renderItems);
+
     mainRenderer.renderScene({
         items: renderItems,
         worldDistance: state.worldDistance,

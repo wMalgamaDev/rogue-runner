@@ -75,7 +75,7 @@ window.onunhandledrejection = function(e) {
             border-bottom: 1px solid #333; padding-bottom: 8px; margin-bottom: 8px;
         }
         .dev-header h2 { font-size: 16px; color: #f0f0f0; }
-        .dev-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
+        .dev-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
         .tab-btn {
             padding: 8px 4px; font-size: 11px; font-family: monospace; font-weight: bold;
             background: #1f1f1f; color: #999; border: 1px solid #333; border-radius: 4px; cursor: pointer;
@@ -154,6 +154,7 @@ window.onunhandledrejection = function(e) {
             <button class="tab-btn active" data-tab="tabEntities">ОБЪЕКТЫ</button>
             <button class="tab-btn" data-tab="tabWorld">МИР / 3D</button>
             <button class="tab-btn" data-tab="tabPhysics">ФИЗИКА</button>
+            <button class="tab-btn" data-tab="tabCombat">БОЙ</button>
             <button class="tab-btn" data-tab="tabSpawn">СПАВН / UI</button>
         </div>
 
@@ -197,6 +198,25 @@ window.onunhandledrejection = function(e) {
                     <p class="hint" id="surfaceVariationHint" style="display:none; color:#bdbdbd; background:#141414; padding:6px; border-radius:4px; border:1px solid #333;">
                         Вариации тайлов: создайте несколько объектов этого типа (пол/стена/потолок) и задайте им «Вес спавна». 1 кадр = статичный тайл, несколько кадров = анимация.
                     </p>
+                    <div id="enemySettingsBlock" style="display:none; margin-bottom:6px;">
+                        <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Параметры врага:</div>
+                        <div class="grid-2">
+                            <div class="field"><span>Макс. HP:</span><input type="number" id="entMaxHp" min="1" max="100"></div>
+                            <div class="field"><span>Интервал атак (сек):</span><input type="text" inputmode="decimal" id="entAttackInterval"></div>
+                            <div class="field"><span>Скорость снарядов:</span><input type="text" inputmode="decimal" id="entProjectileSpeed"></div>
+                            <div class="field"><span>Награда (монеты):</span><input type="number" id="entRewardCoins" min="0" max="10000"></div>
+                        </div>
+                    </div>
+                    <div id="projectileSettingsBlock" style="display:none; margin-bottom:6px;">
+                        <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Поведение снаряда:</div>
+                        <div class="field">
+                            <span>Реакция при попадании в игрока:</span>
+                            <select id="entProjBehavior">
+                                <option value="dodge">Уклонение (наносит урон игроку)</option>
+                                <option value="reflect">Отражение (отлетает во врага и сносит HP)</option>
+                            </select>
+                        </div>
+                    </div>
                     <div id="hitboxSettingsBlock">
                         <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Хитбокс (размер и смещение px):</div>
                         <div class="grid-2">
@@ -257,6 +277,7 @@ window.onunhandledrejection = function(e) {
                 <div id="physicsSettingsContainer"></div>
             </div>
 
+            <div id="tabCombat" class="tab-pane hidden"><div id="combatSettingsContainer"></div></div>
             <!-- Вкладка 4: Спавн и отладка (генерируется из schema.js) -->
             <div id="tabSpawn" class="tab-pane hidden">
                 <div class="dev-section">

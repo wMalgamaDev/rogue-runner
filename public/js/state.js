@@ -28,7 +28,8 @@ export const state = {
         z: 180,
         isJumping: false,
         slideTimer: 0
-    }
+    },
+    combat: { active: false, timer: 0, enemyKey: null, enemyZ: 0, enemyHp: 0, enemyMaxHp: 1, attackTimer: 0, projectiles: [] }
 };
 
 export function ensureFullConfig(cfg) {
@@ -36,6 +37,7 @@ export function ensureFullConfig(cfg) {
     cfg.world = { ...buildDefaultGroup('world'), ...(cfg.world || {}) };
     cfg.physics = { ...buildDefaultGroup('physics'), ...(cfg.physics || {}) };
     cfg.spawn = { ...buildDefaultGroup('spawn'), ...(cfg.spawn || {}) };
+    cfg.combat = { ...buildDefaultGroup('combat'), ...(cfg.combat || {}) };
 
     if (!cfg.entities || Object.keys(cfg.entities).length === 0) {
         cfg.entities = def.entities;

@@ -47,6 +47,7 @@ export class TunnelRenderer {
         this.spritePool = [];
         this.shadowPool = [];
         this.hitboxPool = [];
+        this.hpBarPool = [];
 
         this.shadowGeo = new THREE.CircleGeometry(1, 16);
         this.shadowGeo.rotateX(-Math.PI / 2);
@@ -278,6 +279,21 @@ export class TunnelRenderer {
         return this.shadowPool[idx];
     }
 
+    acquireHpBar(idx) {
+        if (!this.hpBarPool[idx]) {
+            const group = new THREE.Group();
+            const bgMesh = new THREE.Mesh(this.planeGeo, new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false, side: THREE.DoubleSide }));
+            const fillMesh = new THREE.Mesh(this.planeGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, depthTest: false, side: THREE.DoubleSide }));
+            fillMesh.position.z = 0.2;
+            group.add(bgMesh, fillMesh);
+            group.userData = { bgMesh, fillMesh };
+            this.billboardGroup.add(group);
+            this.hpBarPool[idx] = group;
+        }
+        this.hpBarPool[idx].visible = true;
+        return this.hpBarPool[idx];
+    }
+
     acquireHitbox(idx) {
         if (!this.hitboxPool[idx]) {
             const mat = new THREE.LineBasicMaterial({ color: 0xff3b3b });
@@ -307,6 +323,7 @@ export class TunnelRenderer {
         for (let i = 0; i < this.spritePool.length; i++) this.spritePool[i].visible = false;
         for (let i = 0; i < this.shadowPool.length; i++) this.shadowPool[i].visible = false;
         for (let i = 0; i < this.hitboxPool.length; i++) this.hitboxPool[i].visible = false;
+        for (let i = 0; i < this.hpBarPool.length; i++) this.hpBarPool[i].visible = false;
 
         if (collisionZoneZ !== null) {
             const roadW = wCfg.laneWidth * (wCfg.laneCount || 3);
@@ -317,8 +334,8 @@ export class TunnelRenderer {
             this.debugZoneMesh.visible = false;
         }
 
-        let spIdx = 0, shIdx = 0, hbIdx = 0;
-        const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666" };
+        let spIdx = 0, shIdx = 0, hbIdx = 0, hpIdx = 0;
+        const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666", enemy: "#f87171", projectile: "#fbbf24" };
 
         for (const item of items) {
             const ent = cfg.entities[item.entityKey];
@@ -347,7 +364,7 @@ export class TunnelRenderer {
                 tex = getAtlasFrameTexture(fr, false);
             }
             if (!tex) {
-                tex = getFallbackBillboardTexture(kindColors[ent.kind] || "#888888", ent.label || ent.kind);
+                tex = getFallbackBillboardTexture(item.tintHex || kindColors[ent.kind] || "#888888", ent.label || ent.kind);
             }
 
             if (sp.material.map !== tex) {
@@ -361,6 +378,19 @@ export class TunnelRenderer {
                 wz
             );
             sp.quaternion.copy(this.camera.quaternion);
+
+            if (typeof item.hpRatio === "number") {
+                const bar = this.acquireHpBar(hpIdx++);
+                const bw = item.hpBarW || 120;
+                const bh = item.hpBarH || 14;
+                const ratio = Math.max(0, Math.min(1, item.hpRatio));
+                const { bgMesh, fillMesh } = bar.userData;
+                bgMesh.scale.set(bw + 4, bh + 4, 1);
+                fillMesh.scale.set(Math.max(0.001, bw * ratio), bh, 1);
+                fillMesh.position.x = -((1 - ratio) * bw) / 2;
+                bar.position.set(wx + (ent.drawX || 0) * sc, wy + (ent.drawY || 0) * sc + dh + (item.hpBarOffsetY || 20), wz);
+                bar.quaternion.copy(this.camera.quaternion);
+            }
 
             if (cfg.showHitboxes && ent.hitW > 0 && ent.hitH > 0) {
                 const hb = this.acquireHitbox(hbIdx++);

@@ -84,6 +84,7 @@ async function boot() {
                     raw.world = { ...DEFAULT_CONFIG.world, ...(raw.world || {}) };
                     raw.physics = { ...DEFAULT_CONFIG.physics, ...(raw.physics || {}) };
                     raw.spawn = { ...DEFAULT_CONFIG.spawn, ...(raw.spawn || {}) };
+                    raw.combat = { ...DEFAULT_CONFIG.combat, ...(raw.combat || {}) };
                     for (const [k, defEnt] of Object.entries(DEFAULT_CONFIG.entities)) {
                         if (!raw.entities[k]) raw.entities[k] = defEnt;
                     }
