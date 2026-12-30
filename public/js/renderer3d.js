@@ -228,8 +228,9 @@ export function drawConfiguredBillboard(ctx, entityKey, worldX, baseWorldY, worl
     const texPos = projectPoint3D(texWorldX, texWorldY, worldZ, basis);
     if (texPos.behind) return;
 
+    const pitchSquash = Math.max(0.35, Math.abs(basis.cosP));
     const drawW = ent.drawW * sc * texPos.scale;
-    const drawH = ent.drawH * sc * texPos.scale;
+    const drawH = ent.drawH * sc * texPos.scale * pitchSquash;
 
     ctx.save();
     ctx.translate(texPos.x, texPos.y);
@@ -266,7 +267,8 @@ export function drawConfiguredBillboard(ctx, entityKey, worldX, baseWorldY, worl
         const hitPos = projectPoint3D(hitWorldX, hitWorldY, worldZ, basis);
         if (!hitPos.behind) {
             const hw = ent.hitW * sc * hitPos.scale;
-            const hh = ent.hitH * sc * hitPos.scale;
+            const hh = ent.hitH * sc * hitPos.scale * pitchSquash;
+
             ctx.save();
             ctx.translate(hitPos.x, hitPos.y);
             if (rollRad !== 0) ctx.rotate(-rollRad);

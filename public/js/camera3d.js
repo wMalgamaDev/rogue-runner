@@ -15,7 +15,6 @@ export function getCameraBasis(vp = null) {
     const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
     const cosR = Math.cos(roll), sinR = Math.sin(roll);
 
-    // Ортонормированный базис камеры в мировых координатах (X - право, Y - верх, Z - вперед)
     // Вектор взгляда (Forward)
     const fx = sinY * cosP;
     const fy = -sinP;
@@ -25,7 +24,7 @@ export function getCameraBasis(vp = null) {
     const r0x = cosY, r0y = 0, r0z = -sinY;
     const u0x = sinY * sinP, u0y = cosP, u0z = cosY * sinP;
 
-    // Применяем крен (Roll) вокруг оси взгляда
+    // Применяем крен (Roll)
     const rx = r0x * cosR + u0x * sinR;
     const ry = r0y * cosR + u0y * sinR;
     const rz = r0z * cosR + u0z * sinR;
@@ -34,31 +33,38 @@ export function getCameraBasis(vp = null) {
     const uy = -r0y * sinR + u0y * cosR;
     const uz = -r0z * sinR + u0z * cosR;
 
-    // Базовая высота камеры и смещение центра проекции (при Pitch=0 совпадает с прежним horizonRatio)
-    const camY = height * (wCfg.camHeight || 0.56);
-    const cx = width * 0.5;
-    const cy = height * (wCfg.horizonRatio || 0.36);
+    const fov = wCfg.fov || 320;
+    const baseCamY = height * (wCfg.camHeight || 0.56);
+
+    // Опорная точка фокуса на трассе (зона игрока z = 180), вокруг которой вращается камера
+    const pivotZ = 180;
+    const armLength = fov + pivotZ;
+
+    // Позиция камеры на орбите вокруг точки (0, 0, pivotZ) + базовая высота
+    const camX = -fx * armLength;
+    const camY = Math.max(20, baseCamY - fy * armLength);
+    const camZ = pivotZ - fz * armLength;
 
     return {
-        fov: wCfg.fov || 320,
-        camX: 0,
+        fov,
+        pitch,
+        cosP,
+        camX,
         camY,
-        camZ: -(wCfg.fov || 320), // Смещение назад на FOV, чтобы Z=0 в мире давало scale=1
-        cx,
-        cy,
+        camZ,
+        cx: width * 0.5,
+        cy: height * (wCfg.horizonRatio || 0.36),
         rx, ry, rz,
         ux, uy, uz,
         fx, fy, fz
     };
 }
 
-// Прямая проекция мировой точки (x, y, z) в экранные координаты
 export function projectPoint3D(x, y, z, basis) {
     const dx = x - basis.camX;
     const dy = y - basis.camY;
     const dz = z - basis.camZ;
 
-    // Координаты в пространстве камеры
     const xc = dx * basis.rx + dy * basis.ry + dz * basis.rz;
     const yc = dx * basis.ux + dy * basis.uy + dz * basis.uz;
     const zc = dx * basis.fx + dy * basis.fy + dz * basis.fz;
