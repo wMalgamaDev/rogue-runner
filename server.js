@@ -13,11 +13,40 @@ const DEFAULT_CONFIG = {
     atlasFile: '',
     fps: 10,
     showHitboxes: false,
+    physics: {
+        baseSpeed: 15,
+        maxSpeed: 34,
+        speedGrowth: 0.004,
+        scoreMultiplier: 0.05,
+        jumpForce: 22,
+        gravity: 1.3,
+        fastFallSpeed: 26,
+        slideDuration: 35,
+        laneLerp: 0.25,
+        spawnInterval: 650,
+        doubleObstacleChance: 0.45,
+        bonusChance: 0.80
+    },
+    world: {
+        laneCount: 3,
+        laneWidth: 140,
+        tileDepth: 140,
+        fov: 320,
+        horizonRatio: 0.36,
+        camHeightRatio: 0.56,
+        maxZ: 2100,
+        playerZ: 180,
+        bgColor: '#000000',
+        fogDensity: 1.0,
+        shadowAlpha: 0.55
+    },
     entities: {
         player_run: {
             label: 'Игрок: Бег (run)',
             kind: 'player',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 0,
             scale: 1,
             drawW: 80, drawH: 105, drawX: 0, drawY: 0,
@@ -28,6 +57,8 @@ const DEFAULT_CONFIG = {
             label: 'Игрок: Прыжок (jump)',
             kind: 'player',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 0,
             scale: 1,
             drawW: 80, drawH: 105, drawX: 0, drawY: 0,
@@ -38,6 +69,8 @@ const DEFAULT_CONFIG = {
             label: 'Игрок: Подкат (slide)',
             kind: 'player',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 0,
             scale: 1,
             drawW: 90, drawH: 55, drawX: 0, drawY: 0,
@@ -48,6 +81,8 @@ const DEFAULT_CONFIG = {
             label: 'Препятствие: Блок',
             kind: 'obstacle',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 40,
             scale: 1,
             drawW: 105, drawH: 75, drawX: 0, drawY: 0,
@@ -58,6 +93,8 @@ const DEFAULT_CONFIG = {
             label: 'Препятствие: Стена',
             kind: 'obstacle',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 30,
             scale: 1,
             drawW: 110, drawH: 145, drawX: 0, drawY: 0,
@@ -68,6 +105,8 @@ const DEFAULT_CONFIG = {
             label: 'Препятствие: Балка',
             kind: 'obstacle',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 30,
             scale: 1,
             drawW: 120, drawH: 75, drawX: 0, drawY: 0,
@@ -78,6 +117,8 @@ const DEFAULT_CONFIG = {
             label: 'Монетка',
             kind: 'coin',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 75,
             scale: 1,
             drawW: 50, drawH: 50, drawX: 0, drawY: 0,
@@ -88,6 +129,8 @@ const DEFAULT_CONFIG = {
             label: 'Тайл пола (Базовый)',
             kind: 'floor',
             custom: false,
+            atlasFile: '',
+            fps: 10,
             spawnWeight: 100,
             scale: 1,
             drawW: 140, drawH: 140, drawX: 0, drawY: 0,
@@ -137,12 +180,37 @@ function listAtlases() {
     return fs.readdirSync(ATLAS_DIR).filter(f => /\.(png|jpe?g|webp)$/i.test(f));
 }
 
+function migrateConfig(raw) {
+    if (!raw || !raw.entities) return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    raw.physics = { ...DEFAULT_CONFIG.physics, ...(raw.physics || {}) };
+    raw.world = { ...DEFAULT_CONFIG.world, ...(raw.world || {}) };
+    if (typeof raw.fps !== 'number') raw.fps = 10;
+
+    for (const [key, ent] of Object.entries(raw.entities)) {
+        if (typeof ent.atlasFile !== 'string') ent.atlasFile = '';
+        if (typeof ent.fps !== 'number') ent.fps = raw.fps || 10;
+        if (typeof ent.scale !== 'number') ent.scale = 1;
+        if (typeof ent.drawX !== 'number') ent.drawX = 0;
+        if (typeof ent.drawY !== 'number') ent.drawY = 0;
+        if (typeof ent.hitX !== 'number') ent.hitX = 0;
+        if (typeof ent.hitY !== 'number') ent.hitY = 0;
+        if (typeof ent.spawnWeight !== 'number') ent.spawnWeight = key === 'floor_tile' ? 100 : 30;
+        if (!ent.kind) {
+            if (key.startsWith('player_')) ent.kind = 'player';
+            else if (key === 'coin') ent.kind = 'coin';
+            else if (key.startsWith('floor')) ent.kind = 'floor';
+            else ent.kind = 'obstacle';
+        }
+        if (typeof ent.custom !== 'boolean') ent.custom = !DEFAULT_CONFIG.entities[key];
+    }
+    return raw;
+}
+
 const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const urlPath = req.url.split('?')[0];
 
     try {
-        // Прогресс игрока
         if (urlPath === '/api/save') {
             if (req.method === 'GET') {
                 return sendJson(res, 200, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
@@ -154,27 +222,9 @@ const server = http.createServer(async (req, res) => {
             }
         }
 
-        // Конфигурация объектов
         if (urlPath === '/api/config') {
             if (req.method === 'GET') {
-                let raw = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-                if (!raw.entities) raw = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-
-                for (const [key, ent] of Object.entries(raw.entities)) {
-                    if (typeof ent.scale !== 'number') ent.scale = 1;
-                    if (typeof ent.drawX !== 'number') ent.drawX = 0;
-                    if (typeof ent.drawY !== 'number') ent.drawY = 0;
-                    if (typeof ent.hitX !== 'number') ent.hitX = 0;
-                    if (typeof ent.hitY !== 'number') ent.hitY = 0;
-                    if (typeof ent.spawnWeight !== 'number') ent.spawnWeight = key === 'floor_tile' ? 100 : 30;
-                    if (!ent.kind) {
-                        if (key.startsWith('player_')) ent.kind = 'player';
-                        else if (key === 'coin') ent.kind = 'coin';
-                        else if (key.startsWith('floor')) ent.kind = 'floor';
-                        else ent.kind = 'obstacle';
-                    }
-                    if (typeof ent.custom !== 'boolean') ent.custom = !DEFAULT_CONFIG.entities[key];
-                }
+                const raw = migrateConfig(JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')));
                 fs.writeFileSync(CONFIG_FILE, JSON.stringify(raw, null, 2));
                 return sendJson(res, 200, raw);
             }
@@ -185,15 +235,18 @@ const server = http.createServer(async (req, res) => {
             }
         }
 
-        // Список загруженных атласов
+        if (urlPath === '/api/reset-config' && req.method === 'POST') {
+            const fresh = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+            fs.writeFileSync(CONFIG_FILE, JSON.stringify(fresh, null, 2));
+            return sendJson(res, 200, fresh);
+        }
+
         if (urlPath === '/api/atlases' && req.method === 'GET') {
             return sendJson(res, 200, { files: listAtlases() });
         }
 
-        // Загрузка атласа
         if (urlPath === '/api/upload-atlas' && req.method === 'POST') {
-            const body = await readBody(req);
-            const { filename, dataUrl } = JSON.parse(body);
+            const { filename, dataUrl } = JSON.parse(await readBody(req));
             const matches = dataUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
             if (!matches) return sendJson(res, 400, { error: 'Invalid image data' });
 
@@ -203,7 +256,6 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 200, { status: 'ok', filename: safeName, files: listAtlases() });
         }
 
-        // Переименование атласа
         if (urlPath === '/api/rename-atlas' && req.method === 'POST') {
             const { oldName, newName } = JSON.parse(await readBody(req));
             const safeOld = path.basename(oldName);
@@ -224,7 +276,6 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 200, { status: 'ok', filename: safeNew, files: listAtlases() });
         }
 
-        // Удаление атласа
         if (urlPath === '/api/delete-atlas' && req.method === 'POST') {
             const { filename } = JSON.parse(await readBody(req));
             const safeName = path.basename(filename);
@@ -233,7 +284,6 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 200, { status: 'ok', files: listAtlases() });
         }
 
-        // Раздача файлов из atlases/
         if (urlPath.startsWith('/atlases/')) {
             const fileName = path.basename(urlPath);
             const filePath = path.join(ATLAS_DIR, fileName);
@@ -244,7 +294,6 @@ const server = http.createServer(async (req, res) => {
             }
         }
 
-        // Раздача статики из public/
         const filePath = path.join(PUBLIC_DIR, urlPath === '/' ? 'index.html' : urlPath);
         if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
             const ext = path.extname(filePath).toLowerCase();

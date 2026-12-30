@@ -1,4 +1,4 @@
-import { CONSTANTS, state, project } from './state.js';
+import { state, project, DEFAULT_WORLD } from './state.js';
 
 const floorSrcCanvas = document.createElement('canvas');
 const floorSrcCtx = floorSrcCanvas.getContext('2d', { willReadFrequently: true });
@@ -11,12 +11,26 @@ let floorTexPool = [];
 let floorTotalWeight = 0;
 let lastFloorCacheSignature = '';
 
+function hexToRgb(hex) {
+    const clean = (hex || '#000000').replace('#', '');
+    const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+    if (isNaN(num)) return { r: 0, g: 0, b: 0 };
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+
 export function resizeFloorBuffer() {
-    const bufW = Math.min(360, Math.max(200, Math.floor(state.width * 0.45)));
-    const bufH = Math.max(100, Math.floor((state.height - state.horizonY) * (bufW / state.width)));
-    floorRenderCanvas.width = bufW;
-    floorRenderCanvas.height = bufH;
-    floorRenderImgData = floorRenderCtx.createImageData(bufW, bufH);
+    const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
+    state.horizonY = Math.floor(state.height * wCfg.horizonRatio);
+
+    const quality = Math.min(1, Math.max(0.2, wCfg.floorQuality || 0.45));
+    const bufW = Math.max(120, Math.floor(state.width * quality));
+    const bufH = Math.max(60, Math.floor((state.height - state.horizonY) * quality));
+
+    if (floorRenderCanvas.width !== bufW || floorRenderCanvas.height !== bufH) {
+        floorRenderCanvas.width = bufW;
+        floorRenderCanvas.height = bufH;
+        floorRenderImgData = floorRenderCtx.createImageData(bufW, bufH);
+    }
 }
 
 function updateFloorTexturePool() {
@@ -58,13 +72,7 @@ function updateFloorTexturePool() {
 
         const pixels = floorSrcCtx.getImageData(0, 0, fr.w, fr.h).data;
         totalW += ent.spawnWeight;
-        newPool.push({
-            key,
-            cumWeight: totalW,
-            pixels,
-            w: fr.w,
-            h: fr.h
-        });
+        newPool.push({ key, cumWeight: totalW, pixels, w: fr.w, h: fr.h });
     }
 
     floorTexPool = newPool;
@@ -87,24 +95,33 @@ function pickFloorTileForCell(tileX, tileZ) {
 }
 
 export function draw3DPerspectiveFloor(ctx) {
+    const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
     const { width, height, horizonY, worldDistance } = state;
-    const { FOV, LANE_WIDTH, TILE_DEPTH, MAX_Z } = CONSTANTS;
 
-    // Монотонный черный фон неба и окружения
-    ctx.fillStyle = '#000000';
+    ctx.fillStyle = wCfg.bgColor || '#000000';
     ctx.fillRect(0, 0, width, height);
 
     updateFloorTexturePool();
+    resizeFloorBuffer();
 
     const bufW = floorRenderCanvas.width;
     const bufH = floorRenderCanvas.height;
     if (!floorRenderImgData) return;
 
     const dst = floorRenderImgData.data;
-    const camHeight = height * 0.56;
-    const roadHalfWidth = LANE_WIDTH * 1.5;
+    const camHeight = height * wCfg.camHeight;
+    const lanes = wCfg.laneCount || 3;
+    const laneWidth = wCfg.laneWidth;
+    const tileDepth = wCfg.tileDepth;
+    const maxZ = wCfg.maxZ;
+    const fov = wCfg.fov;
+
+    const roadHalfWidth = laneWidth * (lanes / 2);
     const invScreenScaleX = width / bufW;
     const halfBufW = bufW * 0.5;
+
+    const bgRgb = hexToRgb(wCfg.bgColor);
+    const fogRgb = hexToRgb(wCfg.fogColor);
     const hasPool = floorTexPool.length > 0;
 
     for (let by = 0; by < bufH; by++) {
@@ -114,29 +131,28 @@ export function draw3DPerspectiveFloor(ctx) {
         if (dy <= 0.5) {
             for (let bx = 0; bx < bufW; bx++) {
                 const idx = rowOffset + bx * 4;
-                dst[idx] = 0; dst[idx + 1] = 0; dst[idx + 2] = 0; dst[idx + 3] = 255;
+                dst[idx] = bgRgb.r; dst[idx + 1] = bgRgb.g; dst[idx + 2] = bgRgb.b; dst[idx + 3] = 255;
             }
             continue;
         }
 
         const scale = dy / camHeight;
-        const z = FOV / scale - FOV;
+        const z = fov / scale - fov;
 
-        if (z < 0 || z > MAX_Z) {
+        if (z < 0 || z > maxZ) {
             for (let bx = 0; bx < bufW; bx++) {
                 const idx = rowOffset + bx * 4;
-                dst[idx] = 0; dst[idx + 1] = 0; dst[idx + 2] = 0; dst[idx + 3] = 255;
+                dst[idx] = bgRgb.r; dst[idx + 1] = bgRgb.g; dst[idx + 2] = bgRgb.b; dst[idx + 3] = 255;
             }
             continue;
         }
 
-        // Плавное затухание дорожки в чистый черный (#000000) у горизонта
-        const fog = Math.min(1, Math.max(0, z / MAX_Z));
+        const fog = Math.min(1, Math.max(0, z / maxZ));
         const invFog = 1 - fog;
 
         const worldZ = z + worldDistance;
-        const tileZ = Math.floor(worldZ / TILE_DEPTH);
-        const vNorm = (((worldZ % TILE_DEPTH) + TILE_DEPTH) % TILE_DEPTH) / TILE_DEPTH;
+        const tileZ = Math.floor(worldZ / tileDepth);
+        const vNorm = (((worldZ % tileDepth) + tileDepth) % tileDepth) / tileDepth;
 
         const worldXStep = invScreenScaleX / scale;
         let worldX = (-halfBufW + 0.5) * worldXStep;
@@ -145,7 +161,7 @@ export function draw3DPerspectiveFloor(ctx) {
             const idx = rowOffset + bx * 4;
 
             if (worldX >= -roadHalfWidth && worldX <= roadHalfWidth) {
-                const lanePos = (worldX + roadHalfWidth) / LANE_WIDTH;
+                const lanePos = (worldX + roadHalfWidth) / laneWidth;
                 const tileX = Math.floor(lanePos);
                 const uNorm = lanePos - tileX;
 
@@ -157,23 +173,22 @@ export function draw3DPerspectiveFloor(ctx) {
                     const tIdx = (texY * tileTex.w + texX) * 4;
                     const alpha = tileTex.pixels[tIdx + 3] / 255;
 
-                    // Прозрачные пиксели тайла просвечивают на черный фон
-                    r = tileTex.pixels[tIdx] * alpha;
-                    g = tileTex.pixels[tIdx + 1] * alpha;
-                    b = tileTex.pixels[tIdx + 2] * alpha;
+                    r = tileTex.pixels[tIdx] * alpha + bgRgb.r * (1 - alpha);
+                    g = tileTex.pixels[tIdx + 1] * alpha + bgRgb.g * (1 - alpha);
+                    b = tileTex.pixels[tIdx + 2] * alpha + bgRgb.b * (1 - alpha);
                 } else {
                     const isEven = ((tileX + tileZ) & 1) === 0;
-                    r = isEven ? 34 : 20;
-                    g = isEven ? 34 : 20;
-                    b = isEven ? 34 : 20;
+                    r = isEven ? 38 : 22;
+                    g = isEven ? 38 : 22;
+                    b = isEven ? 38 : 22;
                 }
 
-                dst[idx] = r * invFog;
-                dst[idx + 1] = g * invFog;
-                dst[idx + 2] = b * invFog;
+                dst[idx] = r * invFog + fogRgb.r * fog;
+                dst[idx + 1] = g * invFog + fogRgb.g * fog;
+                dst[idx + 2] = b * invFog + fogRgb.b * fog;
                 dst[idx + 3] = 255;
             } else {
-                dst[idx] = 0; dst[idx + 1] = 0; dst[idx + 2] = 0; dst[idx + 3] = 255;
+                dst[idx] = bgRgb.r; dst[idx + 1] = bgRgb.g; dst[idx + 2] = bgRgb.b; dst[idx + 3] = 255;
             }
 
             worldX += worldXStep;
@@ -215,7 +230,7 @@ export function drawConfiguredBillboard(ctx, entityKey, worldX, baseWorldY, worl
     if (!drewSprite) {
         ctx.fillStyle = fallbackColor;
         ctx.fillRect(drawX, drawY, drawW, drawH);
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = '#a3a3a3';
         ctx.lineWidth = Math.max(1, 2 * basePos.scale);
         ctx.strokeRect(drawX, drawY, drawW, drawH);
         if (label && drawW > 18) {
@@ -236,10 +251,10 @@ export function drawConfiguredBillboard(ctx, entityKey, worldX, baseWorldY, worl
         const hx = hitPos.x - hw / 2;
         const hy = hitPos.y - hh;
 
-        ctx.strokeStyle = '#ff2a55';
+        ctx.strokeStyle = '#ff3b3b';
         ctx.lineWidth = 2;
         ctx.strokeRect(hx, hy, hw, hh);
-        ctx.fillStyle = 'rgba(255, 42, 85, 0.25)';
+        ctx.fillStyle = 'rgba(255, 59, 59, 0.25)';
         ctx.fillRect(hx, hy, hw, hh);
     }
 }

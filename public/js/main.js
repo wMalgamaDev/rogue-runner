@@ -1,8 +1,8 @@
-import { state, loadAtlasImage } from './state.js';
+import { state, ensureFullConfig, loadAtlasImage } from './state.js';
 import { ProjectStorage } from './storage.js';
 import { resizeFloorBuffer } from './renderer3d.js';
 import { initGameEngine } from './game.js';
-import { initDevMenu, refreshDevMenu, drawAtlasEditor, drawEntityPreview } from './devMenu.js';
+import { initDevMenu, refreshDevMenu } from './devMenu.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -12,7 +12,6 @@ const coinsEl = document.getElementById('coins');
 function handleResize() {
     state.width = canvas.width = window.innerWidth;
     state.height = canvas.height = window.innerHeight;
-    state.horizonY = Math.floor(state.height * 0.36);
     ctx.imageSmoothingEnabled = false;
     resizeFloorBuffer();
 }
@@ -37,9 +36,9 @@ Promise.all([
     ProjectStorage.loadSave(),
     ProjectStorage.loadConfig(),
     ProjectStorage.listAtlases()
-]).then(([sData, cfg, atlasesRes]) => {
+]).then(([sData, rawCfg, atlasesRes]) => {
     state.saveData = sData;
-    state.gameConfig = cfg;
+    state.gameConfig = ensureFullConfig(rawCfg);
     state.atlasFilesList = atlasesRes.files || [];
 
     if (!state.gameConfig.atlasFile && state.atlasFilesList.length > 0) {
@@ -49,9 +48,7 @@ Promise.all([
     highScoreEl.textContent = state.saveData.highScore;
     coinsEl.textContent = state.saveData.coins;
 
+    resizeFloorBuffer();
     refreshDevMenu();
-    loadAtlasImage(state.gameConfig.atlasFile, () => {
-        drawAtlasEditor();
-        drawEntityPreview();
-    });
+    loadAtlasImage(state.gameConfig.atlasFile, () => refreshDevMenu());
 });

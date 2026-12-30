@@ -12,9 +12,9 @@
       "hitY": 0,
       "frames": [
         {
-          "x": 48,
-          "y": 128,
-          "w": 80,
+          "x": 8,
+          "y": 6,
+          "w": 1,
           "h": 1
         }
       ],
@@ -24,7 +24,9 @@
       "hitX": 0,
       "spawnWeight": 30,
       "kind": "player",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "player_jump": {
       "label": "Игрок: Прыжок (jump)",
@@ -40,7 +42,9 @@
       "hitX": 0,
       "spawnWeight": 30,
       "kind": "player",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "player_slide": {
       "label": "Игрок: Подкат (slide)",
@@ -56,7 +60,9 @@
       "hitX": 0,
       "spawnWeight": 30,
       "kind": "player",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "obstacle_block": {
       "label": "Препятствие: Блок (прыжок)",
@@ -79,7 +85,9 @@
       "hitX": 0,
       "spawnWeight": 30,
       "kind": "obstacle",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "obstacle_tall": {
       "label": "Препятствие: Стена (обойти)",
@@ -100,9 +108,11 @@
       "drawX": 0,
       "drawY": 0,
       "hitX": 0,
-      "spawnWeight": 10,
+      "spawnWeight": 5,
       "kind": "obstacle",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "obstacle_high": {
       "label": "Препятствие: Балка (подкат)",
@@ -125,7 +135,9 @@
       "hitX": 0,
       "spawnWeight": 30,
       "kind": "obstacle",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "coin": {
       "label": "Монетка",
@@ -141,7 +153,9 @@
       "hitX": 0,
       "spawnWeight": 30,
       "kind": "coin",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     },
     "floor_tile": {
       "label": "Тайл пола (3D дорога)",
@@ -164,7 +178,50 @@
       "hitX": 0,
       "spawnWeight": 100,
       "kind": "floor",
-      "custom": false
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
     }
+  },
+  "physics": {
+    "baseSpeed": 15,
+    "maxSpeed": 34,
+    "speedGrowth": 0.004,
+    "scoreMultiplier": 0.05,
+    "jumpForce": 22,
+    "gravity": 1.3,
+    "fastFallSpeed": 26,
+    "slideDuration": 35,
+    "laneLerp": 0.25,
+    "spawnInterval": 650,
+    "doubleObstacleChance": 0.45,
+    "bonusChance": 0.8,
+    "scoreMult": 0.05,
+    "fastFall": 26,
+    "swipeThreshold": 25
+  },
+  "world": {
+    "laneCount": 3,
+    "laneWidth": 120,
+    "tileDepth": 120,
+    "fov": 320,
+    "horizonRatio": 0.5,
+    "camHeightRatio": 0.56,
+    "maxZ": 1800,
+    "playerZ": 180,
+    "bgColor": "#000000",
+    "fogDensity": 1,
+    "shadowAlpha": 0.55,
+    "camHeight": 0.5,
+    "floorQuality": 0.45,
+    "fogColor": "#000000"
+  },
+  "spawn": {
+    "spawnDist": 650,
+    "doubleObsChance": 0.45,
+    "bonusChance": 0.8,
+    "collisionDepth": 25,
+    "shadowAlpha": 0.55,
+    "godMode": false
   }
 }

@@ -1,4 +1,4 @@
-import { CONSTANTS, state, project } from './state.js';
+import { state, project, DEFAULT_WORLD, DEFAULT_PHYSICS, DEFAULT_SPAWN } from './state.js';
 import { ProjectStorage } from './storage.js';
 import { draw3DPerspectiveFloor, drawConfiguredBillboard } from './renderer3d.js';
 
@@ -18,10 +18,12 @@ export function initGameEngine(elements) {
 }
 
 export function startGame() {
+    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+
     state.isPlaying = true;
     state.score = 0;
     state.sessionCoins = 0;
-    state.speed = 15;
+    state.speed = phys.baseSpeed;
     state.worldDistance = 0;
     state.objects = [];
 
@@ -55,6 +57,11 @@ async function gameOver() {
     overlay.classList.remove('hidden');
 }
 
+function getAvailableLanes() {
+    const count = (state.gameConfig?.world || DEFAULT_WORLD).laneCount || 3;
+    return count === 5 ? [-2, -1, 0, 1, 2] : [-1, 0, 1];
+}
+
 function pickWeightedEntity(entries) {
     const valid = entries.filter(([, ent]) => (ent.spawnWeight || 0) > 0);
     if (valid.length === 0) return null;
@@ -69,29 +76,32 @@ function pickWeightedEntity(entries) {
 }
 
 function spawnRow() {
-    const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
+    const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
+    const sCfg = state.gameConfig?.spawn || DEFAULT_SPAWN;
+
+    const lanes = getAvailableLanes().sort(() => Math.random() - 0.5);
     const allEntities = Object.entries(state.gameConfig.entities);
 
     const obstacles = allEntities.filter(([, e]) => e.kind === 'obstacle');
     const bonusesAndDecor = allEntities.filter(([, e]) => e.kind === 'coin' || e.kind === 'decor');
 
-    const obstacleCount = Math.random() < 0.45 ? 2 : 1;
-    for (let i = 0; i < obstacleCount; i++) {
+    const maxObs = Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
+    for (let i = 0; i < maxObs; i++) {
         const picked = pickWeightedEntity(obstacles);
         if (picked) {
-            state.objects.push({ kind: 'obstacle', entityKey: picked.key, lane: lanes[i], z: CONSTANTS.MAX_Z });
+            state.objects.push({ kind: 'obstacle', entityKey: picked.key, lane: lanes[i], z: wCfg.maxZ });
         }
     }
 
-    const freeLane = lanes[obstacleCount];
+    const freeLane = lanes[maxObs];
     if (freeLane !== undefined && bonusesAndDecor.length > 0) {
         const pickedBonus = pickWeightedEntity(bonusesAndDecor);
-        if (pickedBonus && Math.random() < 0.8) {
+        if (pickedBonus && Math.random() < sCfg.bonusChance) {
             state.objects.push({
                 kind: pickedBonus.ent.kind,
                 entityKey: pickedBonus.key,
                 lane: freeLane,
-                z: CONSTANTS.MAX_Z
+                z: wCfg.maxZ
             });
         }
     }
@@ -107,13 +117,16 @@ function setupControls() {
 
     window.addEventListener('touchend', e => {
         if (!state.isPlaying) return;
+        const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+        const maxLane = Math.floor(((state.gameConfig?.world || DEFAULT_WORLD).laneCount || 3) / 2);
+
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
-        if (Math.abs(dx) < 25 && Math.abs(dy) < 25) return;
+        if (Math.abs(dx) < phys.swipeThreshold && Math.abs(dy) < phys.swipeThreshold) return;
 
         if (Math.abs(dx) > Math.abs(dy)) {
-            if (dx > 0 && state.player.lane < 1) state.player.lane++;
-            if (dx < 0 && state.player.lane > -1) state.player.lane--;
+            if (dx > 0 && state.player.lane < maxLane) state.player.lane++;
+            if (dx < 0 && state.player.lane > -maxLane) state.player.lane--;
         } else {
             if (dy < 0) jump();
             if (dy > 0) slide();
@@ -122,24 +135,27 @@ function setupControls() {
 
     window.addEventListener('keydown', e => {
         if (!state.isPlaying) return;
-        if (e.key === 'ArrowLeft' && state.player.lane > -1) state.player.lane--;
-        if (e.key === 'ArrowRight' && state.player.lane < 1) state.player.lane++;
+        const maxLane = Math.floor(((state.gameConfig?.world || DEFAULT_WORLD).laneCount || 3) / 2);
+        if (e.key === 'ArrowLeft' && state.player.lane > -maxLane) state.player.lane--;
+        if (e.key === 'ArrowRight' && state.player.lane < maxLane) state.player.lane++;
         if (e.key === 'ArrowUp' || e.key === ' ') jump();
         if (e.key === 'ArrowDown') slide();
     });
 }
 
 function jump() {
+    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
     if (!state.player.isJumping) {
-        state.player.vy = 22;
+        state.player.vy = phys.jumpForce;
         state.player.isJumping = true;
         state.player.slideTimer = 0;
     }
 }
 
 function slide() {
-    if (state.player.isJumping) state.player.vy = -26;
-    state.player.slideTimer = 35;
+    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+    if (state.player.isJumping) state.player.vy = -phys.fastFall;
+    state.player.slideTimer = phys.slideDuration;
 }
 
 function getPlayerStateKey() {
@@ -176,20 +192,23 @@ function loop(timestamp) {
     state.animTime += dt;
 
     const { player } = state;
-    const { LANE_WIDTH } = CONSTANTS;
+    const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
+    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+    const sCfg = state.gameConfig?.spawn || DEFAULT_SPAWN;
 
-    state.score += state.speed * 0.05;
+    state.score += state.speed * phys.scoreMult;
     state.worldDistance += state.speed;
-    state.speed = Math.min(34, 15 + state.score * 0.004);
+    state.speed = Math.min(phys.maxSpeed, phys.baseSpeed + state.score * phys.speedGrowth);
+
     scoreEl.textContent = Math.floor(state.score);
     coinsEl.textContent = state.saveData.coins + state.sessionCoins;
 
-    const targetX = player.lane * LANE_WIDTH;
-    player.x += (targetX - player.x) * 0.25;
+    const targetX = player.lane * wCfg.laneWidth;
+    player.x += (targetX - player.x) * phys.laneLerp;
 
     if (player.isJumping) {
         player.y += player.vy;
-        player.vy -= 1.3;
+        player.vy -= phys.gravity;
         if (player.y <= 0) {
             player.y = 0;
             player.vy = 0;
@@ -201,7 +220,7 @@ function loop(timestamp) {
     state.spawnTimer -= state.speed;
     if (state.spawnTimer <= 0) {
         spawnRow();
-        state.spawnTimer = 650;
+        state.spawnTimer = sCfg.spawnDist;
     }
 
     const playerStateKey = getPlayerStateKey();
@@ -211,16 +230,16 @@ function loop(timestamp) {
         const obj = state.objects[i];
         obj.z -= state.speed;
 
-        if (obj.z < player.z + 25 && obj.z > player.z - 25) {
+        if (obj.z < player.z + sCfg.collisionDepth && obj.z > player.z - sCfg.collisionDepth) {
             const objEnt = state.gameConfig.entities[obj.entityKey];
-            const objX = obj.lane * LANE_WIDTH;
+            const objX = obj.lane * wCfg.laneWidth;
 
             if (objEnt && obj.kind !== 'decor' && checkCollision(player.x, player.y, playerEnt, objX, objEnt)) {
                 if (obj.kind === 'coin') {
                     state.sessionCoins++;
                     state.objects.splice(i, 1);
                     continue;
-                } else if (obj.kind === 'obstacle') {
+                } else if (obj.kind === 'obstacle' && !sCfg.godMode) {
                     return gameOver();
                 }
             }
@@ -237,31 +256,32 @@ function loop(timestamp) {
     ].sort((a, b) => b.z - a.z);
 
     const kindColors = {
-        obstacle: ['#ff2a55', 'OBS'],
-        coin: ['#ffd700', '$'],
-        decor: ['#4cc9f0', 'DEC']
+        obstacle: ['#a3a3a3', 'OBS'],
+        coin: ['#e5e5e5', '$'],
+        decor: ['#666666', 'DEC']
     };
 
     for (const item of renderList) {
         if (item.isPlayer) {
-            const shadow = project(player.x, 0, player.z);
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-            ctx.beginPath();
-            ctx.ellipse(shadow.x, shadow.y, 36 * shadow.scale, 10 * shadow.scale, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            drawConfiguredBillboard(ctx, playerStateKey, player.x, player.y, player.z, '#00ffcc', 'RUN');
+            if (sCfg.shadowAlpha > 0) {
+                const shadow = project(player.x, 0, player.z);
+                ctx.fillStyle = `rgba(0, 0, 0, ${sCfg.shadowAlpha})`;
+                ctx.beginPath();
+                ctx.ellipse(shadow.x, shadow.y, 36 * shadow.scale, 10 * shadow.scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            drawConfiguredBillboard(ctx, playerStateKey, player.x, player.y, player.z, '#d4d4d4', 'RUN');
         } else {
-            const wx = item.lane * LANE_WIDTH;
+            const wx = item.lane * wCfg.laneWidth;
             const ent = state.gameConfig.entities[item.entityKey];
-            if (item.kind === 'coin') {
+            if (item.kind === 'coin' && sCfg.shadowAlpha > 0) {
                 const shadow = project(wx, 0, item.z);
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fillStyle = `rgba(0, 0, 0, ${sCfg.shadowAlpha * 0.7})`;
                 ctx.beginPath();
                 ctx.ellipse(shadow.x, shadow.y, 18 * shadow.scale, 6 * shadow.scale, 0, 0, Math.PI * 2);
                 ctx.fill();
             }
-            const [col, lbl] = kindColors[item.kind] || ['#ffffff', '?'];
+            const [col, lbl] = kindColors[item.kind] || ['#888888', '?'];
             drawConfiguredBillboard(ctx, item.entityKey, wx, 0, item.z, col, ent ? ent.label.slice(0, 5) : lbl);
         }
     }
