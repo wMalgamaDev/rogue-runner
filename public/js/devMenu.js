@@ -2,6 +2,7 @@ import { state, DEFAULT_WORLD, DEFAULT_PHYSICS, DEFAULT_SPAWN } from './state.js
 import { ProjectStorage } from './storage.js';
 import { resizeFloorBuffer } from './renderer3d.js';
 import { AtlasEditor } from './devAtlas.js';
+import { DevLivePreviews } from './devPreviews.js';
 
 const KIND_BADGES = {
     player: 'ИГРОК',
@@ -13,9 +14,11 @@ const KIND_BADGES = {
 
 let selectedEntityKey = 'player_run';
 let atlasEditor = null;
+let livePreviews = null;
 
 export function initDevMenu() {
     atlasEditor = new AtlasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
+    livePreviews = new DevLivePreviews();
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -23,9 +26,14 @@ export function initDevMenu() {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
             btn.classList.add('active');
             document.getElementById(btn.dataset.tab).classList.remove('hidden');
+
             if (btn.dataset.tab === 'tabEntities') {
                 atlasEditor.drawAtlas();
                 atlasEditor.drawPreview();
+            } else if (btn.dataset.tab === 'tabWorld') {
+                livePreviews.renderWorldViewport();
+            } else if (btn.dataset.tab === 'tabSpawn') {
+                livePreviews.renderSpawnViewport();
             }
         });
     });
@@ -35,10 +43,13 @@ export function initDevMenu() {
         state.isPlaying = false;
         refreshDevMenu();
         devModal.classList.remove('hidden');
+        livePreviews.start();
     });
 
     document.getElementById('closeDevBtn').addEventListener('click', () => {
+        livePreviews.stop();
         devModal.classList.add('hidden');
+        resizeFloorBuffer();
     });
 
     bindEntityEvents();
@@ -131,13 +142,19 @@ function bindEntityEvents() {
         const isFloor = kind === 'floor';
 
         state.gameConfig.entities[newKey] = {
-            label, kind, custom: true,
+            label,
+            kind,
+            custom: true,
             spawnWeight: isFloor ? 50 : 30,
             scale: 1,
-            drawW: isFloor ? 140 : 80, drawH: isFloor ? 140 : 80,
-            drawX: 0, drawY: 0,
-            hitW: isFloor ? 0 : 60, hitH: isFloor ? 0 : 60,
-            hitX: 0, hitY: kind === 'coin' ? 25 : 0,
+            drawW: isFloor ? 140 : 80,
+            drawH: isFloor ? 140 : 80,
+            drawX: 0,
+            drawY: 0,
+            hitW: isFloor ? 0 : 60,
+            hitH: isFloor ? 0 : 60,
+            hitX: 0,
+            hitY: kind === 'coin' ? 25 : 0,
             frames: []
         };
 
@@ -185,7 +202,9 @@ function bindEntityEvents() {
     ];
 
     bindings.forEach(([id, prop, type]) => {
-        document.getElementById(id).addEventListener('input', e => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', e => {
             const ent = state.gameConfig.entities[selectedEntityKey];
             if (!ent) return;
             const v = e.target.value;
@@ -208,49 +227,72 @@ function bindEntityEvents() {
 function fillGlobalForms() {
     const { world, physics, spawn } = state.gameConfig;
 
-    document.getElementById('wFov').value = world.fov;
-    document.getElementById('wCamHeight').value = world.camHeight;
-    document.getElementById('wHorizonRatio').value = world.horizonRatio;
-    document.getElementById('wMaxZ').value = world.maxZ;
-    document.getElementById('wLaneWidth').value = world.laneWidth;
-    document.getElementById('wTileDepth').value = world.tileDepth;
-    document.getElementById('wLaneCount').value = String(world.laneCount);
-    document.getElementById('wFloorQuality').value = world.floorQuality;
-    document.getElementById('wBgColor').value = world.bgColor;
-    document.getElementById('wFogColor').value = world.fogColor;
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    const setCheck = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = !!val;
+    };
 
-    document.getElementById('pBaseSpeed').value = physics.baseSpeed;
-    document.getElementById('pMaxSpeed').value = physics.maxSpeed;
-    document.getElementById('pSpeedGrowth').value = physics.speedGrowth;
-    document.getElementById('pScoreMult').value = physics.scoreMult;
-    document.getElementById('pJumpForce').value = physics.jumpForce;
-    document.getElementById('pGravity').value = physics.gravity;
-    document.getElementById('pFastFall').value = physics.fastFall;
-    document.getElementById('pSlideDuration').value = physics.slideDuration;
-    document.getElementById('pLaneLerp').value = physics.laneLerp;
-    document.getElementById('pSwipeThreshold').value = physics.swipeThreshold;
+    setVal('wCamPitch', world.camPitch ?? 0);
+    setVal('wCamYaw', world.camYaw ?? 0);
+    setVal('wCamRoll', world.camRoll ?? 0);
+    setVal('wFov', world.fov);
+    setVal('wCamHeight', world.camHeight);
+    setVal('wHorizonRatio', world.horizonRatio);
+    setVal('wMaxZ', world.maxZ);
+    setVal('wLaneWidth', world.laneWidth);
+    setVal('wTileDepth', world.tileDepth);
+    setVal('wLaneCount', String(world.laneCount));
+    setVal('wFloorQuality', world.floorQuality);
+    setVal('wBgColor', world.bgColor);
+    setVal('wFogColor', world.fogColor);
 
-    document.getElementById('sSpawnDist').value = spawn.spawnDist;
-    document.getElementById('sDoubleObsChance').value = spawn.doubleObsChance;
-    document.getElementById('sBonusChance').value = spawn.bonusChance;
-    document.getElementById('sCollisionDepth').value = spawn.collisionDepth;
-    document.getElementById('cfgFps').value = state.gameConfig.fps;
-    document.getElementById('sShadowAlpha').value = spawn.shadowAlpha;
-    document.getElementById('cfgShowHitboxes').checked = !!state.gameConfig.showHitboxes;
-    document.getElementById('sGodMode').checked = !!spawn.godMode;
+    setVal('pBaseSpeed', physics.baseSpeed);
+    setVal('pMaxSpeed', physics.maxSpeed);
+    setVal('pSpeedGrowth', physics.speedGrowth);
+    setVal('pScoreMult', physics.scoreMult);
+    setVal('pJumpForce', physics.jumpForce);
+    setVal('pGravity', physics.gravity);
+    setVal('pFastFall', physics.fastFall);
+    setVal('pSlideDuration', physics.slideDuration);
+    setVal('pLaneLerp', physics.laneLerp);
+    setVal('pSwipeThreshold', physics.swipeThreshold);
+
+    setVal('sSpawnDist', spawn.spawnDist);
+    setVal('sDoubleObsChance', spawn.doubleObsChance);
+    setVal('sBonusChance', spawn.bonusChance);
+    setVal('sCollisionDepth', spawn.collisionDepth);
+    setVal('cfgFps', state.gameConfig.fps);
+    setVal('sShadowAlpha', spawn.shadowAlpha);
+    setCheck('cfgShowHitboxes', state.gameConfig.showHitboxes);
+    setCheck('sGodMode', spawn.godMode);
 }
 
 function bindGlobalSettingsEvents() {
     const bindGroup = (groupName, list) => {
+        if (!Array.isArray(list)) return;
         list.forEach(([id, prop, parser]) => {
-            document.getElementById(id).addEventListener('input', e => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', e => {
                 state.gameConfig[groupName][prop] = parser(e.target);
-                if (groupName === 'world') resizeFloorBuffer();
+                if (groupName === 'world') {
+                    resizeFloorBuffer();
+                    livePreviews.renderWorldViewport();
+                } else if (groupName === 'spawn') {
+                    livePreviews.renderSpawnViewport();
+                }
             });
         });
     };
 
     bindGroup('world', [
+        ['wCamPitch', 'camPitch', el => Math.min(75, Math.max(-75, parseFloat(el.value) || 0))],
+        ['wCamYaw', 'camYaw', el => Math.min(75, Math.max(-75, parseFloat(el.value) || 0))],
+        ['wCamRoll', 'camRoll', el => Math.min(60, Math.max(-60, parseFloat(el.value) || 0))],
         ['wFov', 'fov', el => Math.max(50, parseFloat(el.value) || 320)],
         ['wCamHeight', 'camHeight', el => Math.max(0.1, parseFloat(el.value) || 0.56)],
         ['wHorizonRatio', 'horizonRatio', el => Math.min(0.85, Math.max(0.05, parseFloat(el.value) || 0.36))],
@@ -285,16 +327,22 @@ function bindGlobalSettingsEvents() {
         ['sGodMode', 'godMode', el => el.checked]
     ]);
 
-    document.getElementById('cfgFps').addEventListener('input', e => {
-        state.gameConfig.fps = Math.max(1, parseInt(e.target.value, 10) || 10);
-        state.floorCacheDirty = true;
-    });
+    const fpsEl = document.getElementById('cfgFps');
+    if (fpsEl) {
+        fpsEl.addEventListener('input', e => {
+            state.gameConfig.fps = Math.max(1, parseInt(e.target.value, 10) || 10);
+            state.floorCacheDirty = true;
+        });
+    }
 
-    document.getElementById('cfgShowHitboxes').addEventListener('change', e => {
-        state.gameConfig.showHitboxes = e.target.checked;
-    });
+    const hbEl = document.getElementById('cfgShowHitboxes');
+    if (hbEl) {
+        hbEl.addEventListener('change', e => {
+            state.gameConfig.showHitboxes = e.target.checked;
+        });
+    }
 
-    document.getElementById('resetProgressBtn').addEventListener('click', async () => {
+    document.getElementById('resetProgressBtn')?.addEventListener('click', async () => {
         if (!confirm('Обнулить рекорды и монеты в data/save.json?')) return;
         state.saveData = { highScore: 0, coins: 0, runs: 0 };
         await ProjectStorage.writeSave(state.saveData);
@@ -302,13 +350,15 @@ function bindGlobalSettingsEvents() {
         document.getElementById('coins').textContent = 0;
     });
 
-    document.getElementById('resetConfigBtn').addEventListener('click', async () => {
+    document.getElementById('resetConfigBtn')?.addEventListener('click', async () => {
         if (!confirm('Сбросить параметры мира, физики и спавна на стандартные?')) return;
         state.gameConfig.world = { ...DEFAULT_WORLD };
         state.gameConfig.physics = { ...DEFAULT_PHYSICS };
         state.gameConfig.spawn = { ...DEFAULT_SPAWN };
         resizeFloorBuffer();
         fillGlobalForms();
+        livePreviews.renderWorldViewport();
+        livePreviews.renderSpawnViewport();
         await ProjectStorage.writeConfig(state.gameConfig);
     });
 }

@@ -2,6 +2,9 @@ export const DEFAULT_WORLD = {
     fov: 320,
     camHeight: 0.56,
     horizonRatio: 0.36,
+    camPitch: 0,
+    camYaw: 0,
+    camRoll: 0,
     maxZ: 2100,
     laneWidth: 140,
     tileDepth: 140,
@@ -31,6 +34,49 @@ export const DEFAULT_SPAWN = {
     collisionDepth: 25,
     shadowAlpha: 0.55,
     godMode: false
+};
+
+export const DEFAULT_ENTITIES = {
+    player_run: {
+        label: 'Игрок: Бег (run)', kind: 'player', custom: false, spawnWeight: 0,
+        scale: 1, drawW: 80, drawH: 105, drawX: 0, drawY: 0,
+        hitW: 45, hitH: 90, hitX: 0, hitY: 0, frames: []
+    },
+    player_jump: {
+        label: 'Игрок: Прыжок (jump)', kind: 'player', custom: false, spawnWeight: 0,
+        scale: 1, drawW: 80, drawH: 105, drawX: 0, drawY: 0,
+        hitW: 45, hitH: 85, hitX: 0, hitY: 0, frames: []
+    },
+    player_slide: {
+        label: 'Игрок: Подкат (slide)', kind: 'player', custom: false, spawnWeight: 0,
+        scale: 1, drawW: 90, drawH: 55, drawX: 0, drawY: 0,
+        hitW: 50, hitH: 45, hitX: 0, hitY: 0, frames: []
+    },
+    obstacle_block: {
+        label: 'Препятствие: Блок', kind: 'obstacle', custom: false, spawnWeight: 40,
+        scale: 1, drawW: 105, drawH: 75, drawX: 0, drawY: 0,
+        hitW: 85, hitH: 55, hitX: 0, hitY: 0, frames: []
+    },
+    obstacle_tall: {
+        label: 'Препятствие: Стена', kind: 'obstacle', custom: false, spawnWeight: 30,
+        scale: 1, drawW: 110, drawH: 145, drawX: 0, drawY: 0,
+        hitW: 85, hitH: 140, hitX: 0, hitY: 0, frames: []
+    },
+    obstacle_high: {
+        label: 'Препятствие: Балка', kind: 'obstacle', custom: false, spawnWeight: 30,
+        scale: 1, drawW: 120, drawH: 75, drawX: 0, drawY: 0,
+        hitW: 95, hitH: 70, hitX: 0, hitY: 55, frames: []
+    },
+    coin: {
+        label: 'Монетка', kind: 'coin', custom: false, spawnWeight: 75,
+        scale: 1, drawW: 50, drawH: 50, drawX: 0, drawY: 0,
+        hitW: 55, hitH: 55, hitX: 0, hitY: 25, frames: []
+    },
+    floor_tile: {
+        label: 'Тайл пола (Базовый)', kind: 'floor', custom: false, spawnWeight: 100,
+        scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+        hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
+    }
 };
 
 export const state = {
@@ -69,17 +115,12 @@ export function ensureFullConfig(cfg) {
     cfg.world = { ...DEFAULT_WORLD, ...(cfg.world || {}) };
     cfg.physics = { ...DEFAULT_PHYSICS, ...(cfg.physics || {}) };
     cfg.spawn = { ...DEFAULT_SPAWN, ...(cfg.spawn || {}) };
+    if (!cfg.entities || Object.keys(cfg.entities).length === 0) {
+        cfg.entities = JSON.parse(JSON.stringify(DEFAULT_ENTITIES));
+    }
     if (typeof cfg.fps !== 'number') cfg.fps = 10;
     if (typeof cfg.showHitboxes !== 'boolean') cfg.showHitboxes = false;
     return cfg;
-}
-
-export function project(x, y, z) {
-    const w = state.gameConfig?.world || DEFAULT_WORLD;
-    const scale = w.fov / (w.fov + z);
-    const screenX = state.width / 2 + x * scale;
-    const screenY = state.horizonY + (state.height * w.camHeight - y) * scale;
-    return { x: screenX, y: screenY, scale };
 }
 
 export function loadAtlasImage(filename, onComplete) {

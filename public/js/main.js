@@ -8,6 +8,7 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const highScoreEl = document.getElementById('highscore');
 const coinsEl = document.getElementById('coins');
+const startBtn = document.getElementById('startBtn');
 
 function handleResize() {
     state.width = canvas.width = window.innerWidth;
@@ -27,19 +28,22 @@ initGameEngine({
     overlay: document.getElementById('overlay'),
     titleEl: document.getElementById('title'),
     statsEl: document.getElementById('stats'),
-    startBtn: document.getElementById('startBtn')
+    startBtn
 });
 
 initDevMenu();
 
+startBtn.disabled = true;
+startBtn.textContent = 'ЗАГРУЗКА...';
+
 Promise.all([
-    ProjectStorage.loadSave(),
-    ProjectStorage.loadConfig(),
-    ProjectStorage.listAtlases()
+    ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0 })),
+    ProjectStorage.loadConfig().catch(() => ({})),
+    ProjectStorage.listAtlases().catch(() => ({ files: [] }))
 ]).then(([sData, rawCfg, atlasesRes]) => {
-    state.saveData = sData;
-    state.gameConfig = ensureFullConfig(rawCfg);
-    state.atlasFilesList = atlasesRes.files || [];
+    state.saveData = sData || { highScore: 0, coins: 0, runs: 0 };
+    state.gameConfig = ensureFullConfig(rawCfg || {});
+    state.atlasFilesList = atlasesRes?.files || [];
 
     if (!state.gameConfig.atlasFile && state.atlasFilesList.length > 0) {
         state.gameConfig.atlasFile = state.atlasFilesList[0];
@@ -51,4 +55,7 @@ Promise.all([
     resizeFloorBuffer();
     refreshDevMenu();
     loadAtlasImage(state.gameConfig.atlasFile, () => refreshDevMenu());
+
+    startBtn.disabled = false;
+    startBtn.textContent = 'ИГРАТЬ';
 });

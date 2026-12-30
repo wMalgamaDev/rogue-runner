@@ -1,6 +1,7 @@
-import { state, project, DEFAULT_WORLD, DEFAULT_PHYSICS, DEFAULT_SPAWN } from './state.js';
+import { state, DEFAULT_WORLD, DEFAULT_PHYSICS, DEFAULT_SPAWN } from './state.js';
 import { ProjectStorage } from './storage.js';
-import { draw3DPerspectiveFloor, drawConfiguredBillboard } from './renderer3d.js';
+import { draw3DPerspectiveFloor, drawConfiguredBillboard, projectInViewport as project } from './renderer3d.js';
+
 
 let canvas, ctx;
 let scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn;

@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>2.5D Sprite Runner</title>
+    <script>
+window.onerror = function(msg, src, line, col) {
+    alert('Ошибка: ' + msg + '\nФайл: ' + src + ':' + line);
+};
+window.onunhandledrejection = function(e) {
+    alert('Promise ошибка: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+};
+</script>
+
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
         body, html {
@@ -56,7 +65,6 @@
         }
         .dev-header h2 { font-size: 16px; color: #f0f0f0; }
 
-        /* Вкладки навигации */
         .dev-tabs {
             display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px;
         }
@@ -91,7 +99,7 @@
         input[type="file"] { font-size: 12px; max-width: 100%; color: #bdbdbd; }
 
         .atlas-viewport {
-            width: 100%; height: 250px; overflow: auto;
+            width: 100%; height: 240px; overflow: auto;
             background: #0a0a0a; border: 1px solid #4a4a4a; border-radius: 4px;
             touch-action: none; position: relative;
         }
@@ -107,6 +115,17 @@
         .frame-coords { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
         .frame-coords input { padding: 4px; font-size: 12px; text-align: center; }
 
+        /* Живые визуальные вьюпорты в Dev-меню */
+        .live-viewport {
+            width: 100%;
+            height: 175px;
+            background: #080808;
+            border: 1px solid #454545;
+            border-radius: 5px;
+            display: block;
+            margin-bottom: 8px;
+            image-rendering: pixelated;
+        }
         #entityPreviewCanvas {
             background: #0d0d0d; border: 1px solid #404040; border-radius: 5px;
             display: block; margin: 0 auto; image-rendering: pixelated;
@@ -231,21 +250,29 @@
                     </div>
                 </div>
             </div>
-
-            <!-- ВКЛАДКА 2: МИР И 3D ПЕРСПЕКТИВА -->
+                        <!-- ВКЛАДКА 2: МИР И 3D ПЕРСПЕКТИВА -->
             <div id="tabWorld" class="tab-pane hidden">
                 <div class="dev-section">
-                    <h3>Камера и перспектива (3D)</h3>
+                    <h3>Живой вьюпорт: Фон, Туман, Пол и Углы камеры</h3>
+                    <canvas id="worldPreviewCanvas" class="live-viewport" width="320" height="175"></canvas>
+                    <p class="hint">Отображает углы камеры (X/Y/Z), высоту, FOV, тайлы пола, цвет фона и затухание в туман в реальном времени.</p>
+                </div>
+
+                <div class="dev-section">
+                    <h3>Позиция и углы камеры (градусы)</h3>
                     <div class="grid-2">
+                        <div class="field"><span>Наклон X (Pitch °):</span><input type="number" id="wCamPitch" min="-60" max="60" step="1"></div>
+                        <div class="field"><span>Поворот Y (Yaw °):</span><input type="number" id="wCamYaw" min="-60" max="60" step="1"></div>
+                        <div class="field"><span>Крен Z (Roll °):</span><input type="number" id="wCamRoll" min="-45" max="45" step="1"></div>
+                        <div class="field"><span>Высота камеры (0.2 - 1.5):</span><input type="number" id="wCamHeight" min="0.2" max="1.5" step="0.02"></div>
                         <div class="field"><span>Угол обзора (FOV):</span><input type="number" id="wFov" min="80" max="1200" step="10"></div>
-                        <div class="field"><span>Высота камеры (0.2 - 1.2):</span><input type="number" id="wCamHeight" min="0.2" max="1.2" step="0.02"></div>
-                        <div class="field"><span>Линия горизонта (0.1 - 0.7):</span><input type="number" id="wHorizonRatio" min="0.1" max="0.7" step="0.02"></div>
-                        <div class="field"><span>Дальность прорисовки (MAX_Z):</span><input type="number" id="wMaxZ" min="500" max="5000" step="100"></div>
+                        <div class="field"><span>Смещение центра Y (0.1 - 0.8):</span><input type="number" id="wHorizonRatio" min="0.1" max="0.8" step="0.02"></div>
                     </div>
                 </div>
                 <div class="dev-section">
                     <h3>Геометрия дороги и цвета</h3>
                     <div class="grid-2">
+                        <div class="field"><span>Дальность прорисовки (MAX_Z):</span><input type="number" id="wMaxZ" min="500" max="5000" step="100"></div>
                         <div class="field"><span>Ширина полосы (px):</span><input type="number" id="wLaneWidth" min="60" max="300" step="5"></div>
                         <div class="field"><span>Глубина тайла пола (px):</span><input type="number" id="wTileDepth" min="40" max="400" step="10"></div>
                         <div class="field"><span>Количество полос (3 или 5):</span>
@@ -262,6 +289,7 @@
                     </div>
                 </div>
             </div>
+
 
             <!-- ВКЛАДКА 3: ФИЗИКА И УПРАВЛЕНИЕ -->
             <div id="tabPhysics" class="tab-pane hidden">
@@ -289,6 +317,12 @@
 
             <!-- ВКЛАДКА 4: ГЕНЕРАЦИЯ КАРТЫ И ОТЛАДКА -->
             <div id="tabSpawn" class="tab-pane hidden">
+                <div class="dev-section">
+                    <h3>Живой вьюпорт: Спавн, Тени и Зона коллизии</h3>
+                    <canvas id="spawnPreviewCanvas" class="live-viewport" width="320" height="175"></canvas>
+                    <p class="hint">Показывает дистанцию между рядами (Spawn Dist), прозрачность теней, анимацию (FPS) и желтую зону срабатывания коллизии по Z.</p>
+                </div>
+
                 <div class="dev-section">
                     <h3>Генерация препятствий и бонусов</h3>
                     <div class="grid-2">

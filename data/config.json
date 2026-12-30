@@ -213,6 +213,9 @@
     "fogDensity": 1,
     "shadowAlpha": 0.55,
     "camHeight": 0.5,
+    "camPitch": 0,
+    "camYaw": 0,
+    "camRoll": 0,
     "floorQuality": 0.45,
     "fogColor": "#000000"
   },
