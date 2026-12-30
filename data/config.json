@@ -1,0 +1,101 @@
+{
+  "atlasFile": "1000451805.png",
+  "fps": 10,
+  "showHitboxes": false,
+  "entities": {
+    "player_run": {
+      "label": "Игрок: Бег (run)",
+      "drawW": 80,
+      "drawH": 105,
+      "hitW": 45,
+      "hitH": 90,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1
+    },
+    "player_jump": {
+      "label": "Игрок: Прыжок (jump)",
+      "drawW": 80,
+      "drawH": 105,
+      "hitW": 45,
+      "hitH": 85,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1
+    },
+    "player_slide": {
+      "label": "Игрок: Подкат (slide)",
+      "drawW": 90,
+      "drawH": 55,
+      "hitW": 50,
+      "hitH": 45,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1
+    },
+    "obstacle_block": {
+      "label": "Препятствие: Блок (прыжок)",
+      "drawW": 105,
+      "drawH": 75,
+      "hitW": 85,
+      "hitH": 55,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1
+    },
+    "obstacle_tall": {
+      "label": "Препятствие: Стена (обойти)",
+      "drawW": 110,
+      "drawH": 145,
+      "hitW": 85,
+      "hitH": 140,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1
+    },
+    "obstacle_high": {
+      "label": "Препятствие: Балка (подкат)",
+      "drawW": 120,
+      "drawH": 120,
+      "hitW": 120,
+      "hitH": 120,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 8,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "scale": 1
+    },
+    "coin": {
+      "label": "Монетка",
+      "drawW": 50,
+      "drawH": 50,
+      "hitW": 55,
+      "hitH": 55,
+      "hitY": 25,
+      "frames": [],
+      "scale": 1
+    },
+    "floor_tile": {
+      "label": "Тайл пола (3D дорога)",
+      "drawW": 140,
+      "drawH": 140,
+      "hitW": 0,
+      "hitH": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "scale": 1
+    }
+  }
+}
