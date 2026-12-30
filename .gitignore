@@ -1,23 +1,23 @@
-# Зависимости Node.js (если появятся в будущем)
+# Зависимости Node.js
 node_modules/
 
-# Локальные сохранения игрока (рекорды и монеты)
+# Локальный прогресс игрока (рекорды и монеты)
 data/save.json
 
-# Логи и временные файлы
+# Логи и системный мусор
 *.log
 npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Кэш редакторов (VS Code, Helix и др.)
+# Кэш редакторов
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# Артефакты будущей сборки Android / Capacitor (если добавишь)
+# Артефакты мобильных сборок (Capacitor / Android)
 android/
 dist/
 build/
