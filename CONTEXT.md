@@ -9,7 +9,7 @@
 1. **Хранение данных на диске (без `localStorage`)**: прогресс (`data/save.json`), полная конфигурация (`data/config.json`) и атласы (`atlases/`) хранятся внутри проекта через REST API `server.js` (с прицелом на замену `storage.js` на `@capacitor/filesystem`).
 2. **Единый источник правды (`public/js/schema.js`)**:
    * Все категории сущностей (`ENTITY_KINDS`: `player`, `obstacle`, `floor`, `wall`, `ceiling`, `coin`, `decor`, `enemy`, `projectile`) и группы настроек (`SETTINGS_SCHEMA`: `world`, `physics`, `combat`, `spawn`) описаны декларативно только в `schema.js`.
-   * UI-вкладки в `devMenu.js`, миграции дефолтов в `server.js` и проверки типов в `game.js` / `combat.js` / `devAtlasCanvas.js` генерируются автоматически из `schema.js`.
+   * UI-вкладки в `devMenu.js`, миграции дефолтов в `server.js` и проверки типов в `game.js` / `combat.js` / `devAtlasCanvas.js` генерируются автоматически из `schema.js`; единый масштаб текселей вычисляется через `getWorldPpu()` (смещения `Draw X/Y` и `Hit X/Y` в целых пикселях тайла).
 3. **Пиксель-арт, производительность и WebGL (Three.js)**:
    * `TunnelRenderer` использует непрозрачный буфер (`alpha: false`), масштаб разрешения (`renderScale`), сферическое освещение через `THREE.AmbientLight` (`ambientLight`, `lightColor`) + пул `THREE.PointLight` (с настраиваемым цветом `glowColor`, силой `glowIntensity`, смещением точки `glowX/Y/Z` и 3D-маркером при `showHitboxes`) на `MeshLambertMaterial`.
    * В `surfaceAtlas.js` тайлы поддерживают как случайный спавн по весам, так и фиксированное размещение по сетке (`tilePlacement: "fixed"`, массив правил `placementRules` с диапазоном `everyMin..everyMax`, `offset`, `positions`, `flipX`, `flipY`, `angle`), кэшируясь в Power-of-Two листы без аллокаций в цикле.
@@ -17,7 +17,7 @@
    * Дополнительные WebGL-рендереры (живые портретные `9:16` 3D-вьюпорты в `devPreviews.js`) создаются лениво только при реальной видимости конкретного вьюпорта (`offsetParent !== null` и ненулевой размер) и освобождаются через `dispose()` без `forceContextLoss()` при закрытии Dev-меню.
 4. **Игровой цикл (`deltaTime`) и боевые дуэли (`combat.js`)**:
    * Вся физика, движение и спавн в `game.js` работают через `deltaTime` (нормированный шаг `dt * 60`).
-   * Каждые `encounterMinSec..encounterMaxSec` секунд бега в коридоре появляется враг (`enemy`); за `safeTilesBeforeEnemy` тайлов прекращается спавн препятствий, а за `stopTilesBeforeEnemy` тайлов до врага игрок плавно замедляется (`stopSmoothness`) и останавливается.
+   * Каждые `encounterMinSec..encounterMaxSec` секунд бега прекращается спавн препятствий и бонусов (декор продолжает спавниться), и как только препятствия уходят за спину игрока, появляется враг (`enemy`); за `stopTilesBeforeEnemy` тайлов до врага игрок плавно замедляется (`stopSmoothness`) и останавливается.
    * Враг выбирает подходящий паттерн из `attackPatterns` (с учётом привязки `patternKeys` у врага) и выпускает снаряды (`projectile`) с настраиваемыми траекториями `trajRules` (`projectileMotion.js`): от снарядов `dodge` нужно уклоняться (полоса/прыжок/подкат), а снаряды `reflect` отражаются обратно во врага и снимают ему HP (3D-полоска над врагом).
 5. **Система координат Three.js**:
    * Движение вглубь коридора — вдоль отрицательной оси **`-Z`**, вправо — **`+X`**, вверх — **`+Y`**. Камера находится позади игрока (`+Z`) и смотрит в `-Z` через `camera.lookAt()`.
