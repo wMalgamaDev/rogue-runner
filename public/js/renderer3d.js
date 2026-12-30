@@ -2,14 +2,16 @@ import * as THREE from "three";
 import { state } from "./state.js";
 import { buildDefaultGroup } from "./schema.js";
 import { getAtlasFrameTexture, getFallbackSurfaceTexture, getFallbackBillboardTexture } from "./threeTextures.js";
+import { getRandomizedSurfaceTexture } from "./surfaceAtlas.js";
 
 const DEG2RAD = Math.PI / 180;
 
 export class TunnelRenderer {
     constructor(canvas) {
         this.canvas = canvas;
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, stencil: false, powerPreference: "high-performance" });
+        this._lastRenderScale = 1;
+        this.renderer.setPixelRatio(1);
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
         this.scene = new THREE.Scene();
@@ -31,8 +33,16 @@ export class TunnelRenderer {
 
         this.billboardGroup = new THREE.Group();
         this.scene.add(this.billboardGroup);
-        this.debugGroup = new THREE.Group();
-        this.scene.add(this.debugGroup);
+        this.debugZoneMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0xffdc50, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+        );
+        this.debugZoneMesh.visible = false;
+        this.scene.add(this.debugZoneMesh);
+        this._lastBgHex = "";
+        this._lastFogHex = "";
+        this._lastFov = 0;
+        this._lastFar = 0;
 
         this.spritePool = [];
         this.shadowPool = [];
@@ -51,7 +61,16 @@ export class TunnelRenderer {
         this.camera.updateProjectionMatrix();
     }
 
-    pickSurfaceTexture(kind, animTime) {
+    applySurfaceMaterial(mesh, tex, repeatU, repeatV, offsetU, offsetV) {
+        if (mesh.material.map !== tex) {
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+        }
+        tex.repeat.set(repeatU, repeatV);
+        tex.offset.set(offsetU, offsetV);
+    }
+
+    pickSimpleSurfaceTexture(kind, animStep) {
         const cfg = state.gameConfig;
         if (!cfg) return getFallbackSurfaceTexture(kind);
         const candidates = Object.values(cfg.entities)
@@ -59,7 +78,7 @@ export class TunnelRenderer {
         if (candidates.length === 0) return getFallbackSurfaceTexture(kind);
         candidates.sort((a, b) => (b.spawnWeight || 0) - (a.spawnWeight || 0));
         const chosen = candidates[0];
-        const fr = chosen.frames[Math.floor(animTime * cfg.fps) % chosen.frames.length];
+        const fr = chosen.frames[animStep % chosen.frames.length];
         return getAtlasFrameTexture(fr, true) || getFallbackSurfaceTexture(kind);
     }
 
@@ -70,44 +89,98 @@ export class TunnelRenderer {
         const depth = Math.max(100, (wCfg.maxZ || 2200) + 600);
         const tileD = Math.max(1, wCfg.tileDepth || 140);
         const tileW = Math.max(1, wCfg.laneWidth || 140);
-        // Коридор тянется от +400 (позади камеры) до -maxZ (вглубь экрана)
         const centerZ = 400 - depth / 2;
 
-        const bgCol = new THREE.Color(wCfg.bgColor || "#000000");
-        const fogCol = new THREE.Color(wCfg.fogColor || "#000000");
-        this.scene.background = bgCol;
+        const bgHex = wCfg.bgColor || "#000000";
+        const fogHex = wCfg.fogColor || "#000000";
+        if (this._lastBgHex !== bgHex) {
+            this.scene.background = new THREE.Color(bgHex);
+            this._lastBgHex = bgHex;
+        }
         if (!this.scene.fog) {
-            this.scene.fog = new THREE.Fog(fogCol, wCfg.fogNear || 600, wCfg.maxZ || 2200);
+            this.scene.fog = new THREE.Fog(fogHex, wCfg.fogNear || 600, wCfg.maxZ || 2200);
+            this._lastFogHex = fogHex;
         } else {
-            this.scene.fog.color.copy(fogCol);
+            if (this._lastFogHex !== fogHex) {
+                this.scene.fog.color.set(fogHex);
+                this._lastFogHex = fogHex;
+            }
             this.scene.fog.near = wCfg.fogNear ?? 600;
             this.scene.fog.far = wCfg.maxZ || 2200;
         }
 
-        const repeatZ = depth / tileD;
-        const scrollV = (worldDistance % tileD) / tileD;
+        const fps = state.gameConfig?.fps || 10;
+        const animStep = Math.floor(animTime * fps);
+        const useRandom = wCfg.randomTiles !== false;
+        const tilesAlongZ = depth / tileD;
+        const tileProgress = worldDistance / tileD;
+
+        if (!useRandom) {
+            const scrollV = tileProgress % 1;
+            const floorTex = this.pickSimpleSurfaceTexture("floor", animStep);
+            this.applySurfaceMaterial(this.floorMesh, floorTex, lanes, tilesAlongZ, 0, scrollV);
+            this.floorMesh.scale.set(roadW, depth, 1);
+            this.floorMesh.position.set(0, 0, centerZ);
+
+            this.ceilMesh.visible = wCfg.showCeiling !== false;
+            if (this.ceilMesh.visible) {
+                const ceilTex = this.pickSimpleSurfaceTexture("ceiling", animStep);
+                this.applySurfaceMaterial(this.ceilMesh, ceilTex, lanes, tilesAlongZ, 0, -scrollV);
+                this.ceilMesh.scale.set(roadW, depth, 1);
+                this.ceilMesh.position.set(0, wallH, centerZ);
+            }
+
+            const showWalls = wCfg.showWalls !== false;
+            this.leftWallMesh.visible = showWalls;
+            this.rightWallMesh.visible = showWalls;
+            if (showWalls) {
+                const wallTex = this.pickSimpleSurfaceTexture("wall", animStep);
+                const repeatY = wallH / tileW;
+                this.applySurfaceMaterial(this.leftWallMesh, wallTex, tilesAlongZ, repeatY, scrollV, 0);
+                this.leftWallMesh.scale.set(depth, wallH, 1);
+                this.leftWallMesh.position.set(-roadW / 2, wallH / 2, centerZ);
+
+                if (!this._rightWallSimpleTex || this._rightWallSimpleTex._src !== wallTex) {
+                    if (this._rightWallSimpleTex) this._rightWallSimpleTex.dispose();
+                    this._rightWallSimpleTex = wallTex.clone();
+                    this._rightWallSimpleTex._src = wallTex;
+                }
+                this.applySurfaceMaterial(this.rightWallMesh, this._rightWallSimpleTex, tilesAlongZ, repeatY, -scrollV, 0);
+                this.rightWallMesh.scale.set(depth, wallH, 1);
+                this.rightWallMesh.position.set(roadW / 2, wallH / 2, centerZ);
+            }
+            return;
+        }
+
+        const seed = Number.isFinite(wCfg.tileSeed) ? wCfg.tileSeed : 1337;
 
         // Пол (y = 0)
-        const floorTex = this.pickSurfaceTexture("floor", animTime).clone();
-        floorTex.repeat.set(lanes, repeatZ);
-        floorTex.offset.set(0, scrollV);
-        floorTex.needsUpdate = true;
-        if (this.floorMesh.material.map) this.floorMesh.material.map.dispose();
-        this.floorMesh.material.map = floorTex;
-        this.floorMesh.material.needsUpdate = true;
+        const floorSheet = getRandomizedSurfaceTexture({
+            kind: "floor",
+            cols: lanes,
+            animStep,
+            seed,
+            salt: 1,
+            transpose: false
+        });
+        const repeatV = tilesAlongZ / floorSheet.rows;
+        const scrollV = (tileProgress / floorSheet.rows) % 1;
+        this.applySurfaceMaterial(this.floorMesh, floorSheet.texture, floorSheet.colScale, repeatV, 0, scrollV);
         this.floorMesh.scale.set(roadW, depth, 1);
         this.floorMesh.position.set(0, 0, centerZ);
 
         // Потолок (y = wallH)
         this.ceilMesh.visible = wCfg.showCeiling !== false;
         if (this.ceilMesh.visible) {
-            const ceilTex = this.pickSurfaceTexture("ceiling", animTime).clone();
-            ceilTex.repeat.set(lanes, repeatZ);
-            ceilTex.offset.set(0, -scrollV);
-            ceilTex.needsUpdate = true;
-            if (this.ceilMesh.material.map) this.ceilMesh.material.map.dispose();
-            this.ceilMesh.material.map = ceilTex;
-            this.ceilMesh.material.needsUpdate = true;
+            const ceilSheet = getRandomizedSurfaceTexture({
+                kind: "ceiling",
+                cols: lanes,
+                animStep,
+                seed,
+                salt: 2,
+                transpose: false
+            });
+            this.applySurfaceMaterial(this.ceilMesh, ceilSheet.texture, ceilSheet.colScale, repeatV, 0, -scrollV);
             this.ceilMesh.scale.set(roadW, depth, 1);
             this.ceilMesh.position.set(0, wallH, centerZ);
         }
@@ -117,37 +190,45 @@ export class TunnelRenderer {
         this.leftWallMesh.visible = showWalls;
         this.rightWallMesh.visible = showWalls;
         if (showWalls) {
-            const baseWallTex = this.pickSurfaceTexture("wall", animTime);
-            const repeatY = wallH / tileW;
-
-            // Левая стена: клонируем текстуру, чтобы задать свой offset (+scrollV)
-            const leftTex = baseWallTex.clone();
-            leftTex.repeat.set(repeatZ, repeatY);
-            leftTex.offset.set(scrollV, 0);
-            leftTex.needsUpdate = true;
-            if (this.leftWallMesh.material.map) this.leftWallMesh.material.map.dispose();
-            this.leftWallMesh.material.map = leftTex;
-            this.leftWallMesh.material.needsUpdate = true;
+            const wallRowsY = Math.max(1, Math.round(wallH / tileW));
+            const leftSheet = getRandomizedSurfaceTexture({
+                kind: "wall",
+                cols: wallRowsY,
+                animStep,
+                seed,
+                salt: 3,
+                transpose: true
+            });
+            const repeatU = tilesAlongZ / leftSheet.rows;
+            const scrollU = (tileProgress / leftSheet.rows) % 1;
+            this.applySurfaceMaterial(this.leftWallMesh, leftSheet.texture, repeatU, leftSheet.colScale, scrollU, 0);
             this.leftWallMesh.scale.set(depth, wallH, 1);
             this.leftWallMesh.position.set(-roadW / 2, wallH / 2, centerZ);
 
-            // Правая стена: свой offset (-scrollV), чтобы обе стены ехали на игрока
-            const rightTex = baseWallTex.clone();
-            rightTex.repeat.set(repeatZ, repeatY);
-            rightTex.offset.set(-scrollV, 0);
-            rightTex.needsUpdate = true;
-            if (this.rightWallMesh.material.map) this.rightWallMesh.material.map.dispose();
-            this.rightWallMesh.material.map = rightTex;
-            this.rightWallMesh.material.needsUpdate = true;
+            const rightSheet = getRandomizedSurfaceTexture({
+                kind: "wall",
+                cols: wallRowsY,
+                animStep,
+                seed,
+                salt: 4,
+                transpose: true
+            });
+            this.applySurfaceMaterial(this.rightWallMesh, rightSheet.texture, repeatU, rightSheet.colScale, -scrollU, 0);
             this.rightWallMesh.scale.set(depth, wallH, 1);
             this.rightWallMesh.position.set(roadW / 2, wallH / 2, centerZ);
         }
     }
 
     updateCamera(wCfg, playerDistZ = 180) {
-        this.camera.fov = wCfg.fov || 60;
-        this.camera.far = (wCfg.maxZ || 2200) + 800;
-        this.camera.updateProjectionMatrix();
+        const nextFov = wCfg.fov || 60;
+        const nextFar = (wCfg.maxZ || 2200) + 800;
+        if (this._lastFov !== nextFov || this._lastFar !== nextFar) {
+            this.camera.fov = nextFov;
+            this.camera.far = nextFar;
+            this.camera.updateProjectionMatrix();
+            this._lastFov = nextFov;
+            this._lastFar = nextFar;
+        }
 
         const pitch = (wCfg.camPitch ?? 12) * DEG2RAD;
         const yaw = (wCfg.camYaw ?? 0) * DEG2RAD;
@@ -177,7 +258,7 @@ export class TunnelRenderer {
 
     acquireSprite(idx) {
         if (!this.spritePool[idx]) {
-            const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
+            const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
             const mesh = new THREE.Mesh(this.planeGeo, mat);
             this.billboardGroup.add(mesh);
             this.spritePool[idx] = mesh;
@@ -214,22 +295,26 @@ export class TunnelRenderer {
         const wCfg = cfg.world || buildDefaultGroup("world");
         const sCfg = cfg.spawn || buildDefaultGroup("spawn");
 
+        const targetScale = Math.max(0.25, Math.min(2, Number(wCfg.renderScale) || 0.75));
+        if (this._lastRenderScale !== targetScale) {
+            this.renderer.setPixelRatio(targetScale);
+            this._lastRenderScale = targetScale;
+        }
+
         this.updateCorridor(wCfg, worldDistance, animTime);
         this.updateCamera(wCfg, playerZ);
 
-        this.spritePool.forEach(m => { m.visible = false; });
-        this.shadowPool.forEach(m => { m.visible = false; });
-        this.hitboxPool.forEach(m => { m.visible = false; });
-        this.debugGroup.clear();
+        for (let i = 0; i < this.spritePool.length; i++) this.spritePool[i].visible = false;
+        for (let i = 0; i < this.shadowPool.length; i++) this.shadowPool[i].visible = false;
+        for (let i = 0; i < this.hitboxPool.length; i++) this.hitboxPool[i].visible = false;
 
         if (collisionZoneZ !== null) {
             const roadW = wCfg.laneWidth * (wCfg.laneCount || 3);
-            const zoneGeo = new THREE.PlaneGeometry(roadW, collisionZoneZ * 2);
-            zoneGeo.rotateX(-Math.PI / 2);
-            const zoneMat = new THREE.MeshBasicMaterial({ color: 0xffdc50, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
-            const zoneMesh = new THREE.Mesh(zoneGeo, zoneMat);
-            zoneMesh.position.set(0, 1, -playerZ);
-            this.debugGroup.add(zoneMesh);
+            this.debugZoneMesh.visible = true;
+            this.debugZoneMesh.scale.set(roadW, 1, collisionZoneZ * 2);
+            this.debugZoneMesh.position.set(0, 1, -playerZ);
+        } else {
+            this.debugZoneMesh.visible = false;
         }
 
         let spIdx = 0, shIdx = 0, hbIdx = 0;
@@ -265,8 +350,10 @@ export class TunnelRenderer {
                 tex = getFallbackBillboardTexture(kindColors[ent.kind] || "#888888", ent.label || ent.kind);
             }
 
-            sp.material.map = tex;
-            sp.material.needsUpdate = true;
+            if (sp.material.map !== tex) {
+                sp.material.map = tex;
+                sp.material.needsUpdate = true;
+            }
             sp.scale.set(dw, dh, 1);
             sp.position.set(
                 wx + (ent.drawX || 0) * sc,

@@ -48,6 +48,16 @@ export class DevLivePreviews {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
         }
+        if (this.worldRenderer) {
+            this.worldRenderer.renderer.dispose();
+            this.worldRenderer.renderer.forceContextLoss();
+            this.worldRenderer = null;
+        }
+        if (this.spawnRenderer) {
+            this.spawnRenderer.renderer.dispose();
+            this.spawnRenderer.renderer.forceContextLoss();
+            this.spawnRenderer = null;
+        }
     }
 
     syncRendererSize(canvas, renderer) {

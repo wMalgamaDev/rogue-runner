@@ -6,6 +6,12 @@ import { TunnelRenderer } from './renderer3d.js';
 let mainRenderer = null;
 let scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn;
 let lastTimestamp = 0;
+let lastScoreText = '';
+let lastCoinsText = '';
+let fpsFrames = 0;
+let fpsLastTime = 0;
+let fpsWorkMs = 0;
+const fpsEl = document.getElementById('fpsCounter');
 
 export function initGameEngine(elements) {
     ({ scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn } = elements);
@@ -21,6 +27,8 @@ export function initGameEngine(elements) {
 
 export function resizeGameCanvas() {
     if (!mainRenderer) return;
+    const scale = Math.max(0.25, Math.min(2, Number(state.gameConfig?.world?.renderScale) || 0.75));
+    mainRenderer.renderer.setPixelRatio(scale);
     mainRenderer.resize(state.width, state.height);
 }
 
@@ -200,9 +208,15 @@ function checkCollision(pX, pY, pEnt, oX, oEnt) {
 
 function loop(timestamp) {
     if (!state.isPlaying) return;
-    if (!lastTimestamp) lastTimestamp = timestamp;
-    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    if (!lastTimestamp) {
+        lastTimestamp = timestamp;
+        fpsLastTime = timestamp;
+        fpsFrames = 0;
+    }
+    const rawDt = Math.max(0, (timestamp - lastTimestamp) / 1000);
+    const dt = Math.min(0.25, rawDt);
     lastTimestamp = timestamp;
+    const step = dt * 60;
     state.animTime += dt;
 
     const { player } = state;
@@ -210,31 +224,56 @@ function loop(timestamp) {
     const phys = state.gameConfig.physics;
     const sCfg = state.gameConfig.spawn;
 
-    state.score += state.speed * phys.scoreMult;
-    state.worldDistance += state.speed;
+    if (fpsEl) {
+        const showFps = sCfg.showFps !== false;
+        fpsEl.classList.toggle('hidden', !showFps);
+        if (showFps) {
+            fpsFrames++;
+            if (timestamp - fpsLastTime >= 400) {
+                const currentFps = Math.round((fpsFrames * 1000) / (timestamp - fpsLastTime));
+                const avgMs = (fpsWorkMs / Math.max(1, fpsFrames)).toFixed(1);
+                fpsEl.textContent = `FPS: ${currentFps} (${avgMs}ms)`;
+                fpsFrames = 0;
+                fpsWorkMs = 0;
+                fpsLastTime = timestamp;
+            }
+        }
+    }
+
+    state.score += state.speed * phys.scoreMult * step;
+    state.worldDistance += state.speed * step;
     state.speed = Math.min(phys.maxSpeed, phys.baseSpeed + state.score * phys.speedGrowth);
 
-    scoreEl.textContent = Math.floor(state.score);
-    coinsEl.textContent = state.saveData.coins + state.sessionCoins;
+    const nextScoreStr = String(Math.floor(state.score));
+    if (nextScoreStr !== lastScoreText) {
+        scoreEl.textContent = nextScoreStr;
+        lastScoreText = nextScoreStr;
+    }
+    const nextCoinsStr = String(state.saveData.coins + state.sessionCoins);
+    if (nextCoinsStr !== lastCoinsText) {
+        coinsEl.textContent = nextCoinsStr;
+        lastCoinsText = nextCoinsStr;
+    }
 
     const targetX = player.lane * wCfg.laneWidth;
-    player.x += (targetX - player.x) * phys.laneLerp;
+    const lerpFactor = 1 - Math.pow(1 - Math.min(1, Math.max(0, phys.laneLerp)), step);
+    player.x += (targetX - player.x) * lerpFactor;
 
     if (player.isJumping) {
-        player.y += player.vy;
-        player.vy -= phys.gravity;
+        player.y += player.vy * step;
+        player.vy -= phys.gravity * step;
         if (player.y <= 0) {
             player.y = 0;
             player.vy = 0;
             player.isJumping = false;
         }
     }
-    if (player.slideTimer > 0) player.slideTimer--;
+    if (player.slideTimer > 0) player.slideTimer = Math.max(0, player.slideTimer - step);
 
-    state.spawnTimer -= state.speed;
+    state.spawnTimer -= state.speed * step;
     if (state.spawnTimer <= 0) {
         spawnRow();
-        state.spawnTimer = sCfg.spawnDist;
+        state.spawnTimer += sCfg.spawnDist;
     }
 
     const playerStateKey = getPlayerStateKey();
@@ -242,7 +281,7 @@ function loop(timestamp) {
 
     for (let i = state.objects.length - 1; i >= 0; i--) {
         const obj = state.objects[i];
-        obj.z -= state.speed;
+        obj.z -= state.speed * step;
 
         if (obj.z < player.z + sCfg.collisionDepth && obj.z > player.z - sCfg.collisionDepth) {
             const objEnt = state.gameConfig.entities[obj.entityKey];
@@ -281,12 +320,14 @@ function loop(timestamp) {
         }))
     ];
 
+    const t0 = performance.now();
     mainRenderer.renderScene({
         items: renderItems,
         worldDistance: state.worldDistance,
         animTime: state.animTime,
         playerZ: player.z
     });
+    fpsWorkMs += performance.now() - t0;
 
     requestAnimationFrame(loop);
 }

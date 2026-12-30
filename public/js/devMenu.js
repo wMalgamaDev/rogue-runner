@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultGroup } from './schema.js';
+import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultConfig } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { AtlasFileManager } from './devAtlasManager.js';
 import { AtlasCanvasEditor } from './devAtlasCanvas.js';
@@ -200,6 +200,8 @@ function loadEntityIntoForm() {
     document.getElementById('deleteEntityBtn').classList.toggle('hidden', !ent.custom);
     document.getElementById('spawnWeightField').style.display = meta.hasSpawnWeight ? 'flex' : 'none';
     document.getElementById('hitboxSettingsBlock').style.display = meta.hasHitbox ? 'block' : 'none';
+    const surfaceHint = document.getElementById('surfaceVariationHint');
+    if (surfaceHint) surfaceHint.style.display = meta.isSurface ? 'block' : 'none';
 
     document.getElementById('entLabel').value = ent.label || selectedEntityKey;
     document.getElementById('entSpawnWeight').value = ent.spawnWeight ?? 30;
@@ -318,22 +320,45 @@ function bindMiscEvents() {
         setTimeout(() => { saveBtn.textContent = 'СОХРАНИТЬ ВСЁ В CONFIG.JSON'; }, 1400);
     });
 
-    document.getElementById('resetProgressBtn').addEventListener('click', async () => {
-        if (!confirm('Обнулить рекорды и монеты в data/save.json?')) return;
+    const bindTwoStepReset = (btnId, defaultLabel, onConfirm) => {
+        const btn = document.getElementById(btnId);
+        let armed = false;
+        let timer = null;
+        btn.addEventListener('click', async () => {
+            if (!armed) {
+                armed = true;
+                btn.textContent = 'ПОДТВЕРДИТЬ СБРОС?';
+                timer = setTimeout(() => {
+                    armed = false;
+                    btn.textContent = defaultLabel;
+                }, 3000);
+                return;
+            }
+            clearTimeout(timer);
+            armed = false;
+            btn.textContent = 'СБРАСЫВАЕМ...';
+            await onConfirm();
+            btn.textContent = 'ГОТОВО!';
+            setTimeout(() => { btn.textContent = defaultLabel; }, 1200);
+        });
+    };
+
+    bindTwoStepReset('resetProgressBtn', 'СБРОС SAVE.JSON', async () => {
         state.saveData = { highScore: 0, coins: 0, runs: 0 };
         await ProjectStorage.writeSave(state.saveData);
         document.getElementById('highscore').textContent = 0;
         document.getElementById('coins').textContent = 0;
     });
 
-    document.getElementById('resetConfigBtn').addEventListener('click', async () => {
-        if (!confirm('Сбросить параметры мира, физики и спавна на стандартные?')) return;
-        state.gameConfig.world = buildDefaultGroup('world');
-        state.gameConfig.physics = buildDefaultGroup('physics');
-        state.gameConfig.spawn = buildDefaultGroup('spawn');
-        syncSchemaInputs();
+    bindTwoStepReset('resetConfigBtn', 'СБРОС CONFIG.JSON', async () => {
+        const keepAtlas = state.gameConfig?.atlasFile || '';
+        const fresh = buildDefaultConfig();
+        fresh.atlasFile = keepAtlas;
+        state.gameConfig = fresh;
+        state.textureRevision++;
+        await ProjectStorage.writeConfig(state.gameConfig);
+        refreshDevMenu();
         livePreviews.renderWorldViewport();
         livePreviews.renderSpawnViewport();
-        await ProjectStorage.writeConfig(state.gameConfig);
     });
 }

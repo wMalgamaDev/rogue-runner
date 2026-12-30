@@ -68,6 +68,7 @@ export const ENTITY_KINDS = {
 
 export const SETTINGS_SCHEMA = {
     world: [
+        { section: 'Камера и 3D-перспектива', key: 'renderScale', label: 'Качество рендера (0.25-1)', type: 'number', min: 0.25, max: 1, step: 0.05, default: 0.75 },
         { section: 'Камера и 3D-перспектива', key: 'fov', label: 'Угол обзора (FOV °)', type: 'number', min: 10, max: 170, step: 2, default: 68 },
         { section: 'Камера и 3D-перспектива', key: 'camHeight', label: 'Высота камеры (px)', type: 'number', min: -500, max: 3000, step: 10, default: 190 },
         { section: 'Камера и 3D-перспектива', key: 'camZOffset', label: 'Дистанция камеры от игрока', type: 'number', min: -1000, max: 3000, step: 10, default: 480 },
@@ -82,6 +83,8 @@ export const SETTINGS_SCHEMA = {
         { section: 'Геометрия коридора и цвета', key: 'laneCount', label: 'Количество полос', type: 'select', options: [{ value: 3, label: '3 полосы' }, { value: 5, label: '5 полос' }], default: 3 },
         { section: 'Геометрия коридора и цвета', key: 'showWalls', label: 'Стены коридора', type: 'checkbox', default: true },
         { section: 'Геометрия коридора и цвета', key: 'showCeiling', label: 'Потолок коридора', type: 'checkbox', default: true },
+        { section: 'Геометрия коридора и цвета', key: 'randomTiles', label: 'Рандомизация тайлов', type: 'checkbox', default: true },
+        { section: 'Геометрия коридора и цвета', key: 'tileSeed', label: 'Сид вариаций тайлов', type: 'number', min: 1, max: 999999, step: 1, default: 1337 },
         { section: 'Геометрия коридора и цвета', key: 'bgColor', label: 'Цвет фона', type: 'color', default: '#000000' },
         { section: 'Геометрия коридора и цвета', key: 'fogColor', label: 'Цвет тумана', type: 'color', default: '#000000' }
     ],
@@ -103,7 +106,8 @@ export const SETTINGS_SCHEMA = {
         { section: 'Генерация трассы', key: 'bonusChance', label: 'Шанс бонуса/декора (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.8 },
         { section: 'Генерация трассы', key: 'collisionDepth', label: 'Глубина зоны коллизии (±px)', type: 'number', min: 5, max: 100, step: 5, default: 25 },
         { section: 'Отладка и тени', key: 'shadowAlpha', label: 'Прозрачность теней (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.55 },
-        { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false }
+        { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false },
+        { section: 'Отладка и тени', key: 'showFps', label: 'Показывать счётчик FPS', type: 'checkbox', default: true }
     ]
 };
 

@@ -36,6 +36,7 @@
             ├── storage.js         # REST API клиент (/api/save, /api/config, /api/atlases...)
             ├── state.js           # Живое состояние игры, загрузка атласа, ensureFullConfig()
             ├── threeTextures.js   # Нарезка пиксельных CanvasTexture (NearestFilter, 64x64 repeat) и фоллбэков
+            ├── surfaceAtlas.js    # Детерминированная генерация вариаций тайлов коридора (статичных, анимированных и фоллбэков с индексом)
             ├── renderer3d.js      # Класс TunnelRenderer: 3D-коридор, туман, камера, биллборды, 3D-хитбоксы
             ├── game.js            # Игровой цикл, физика, свайпы/клавиатура, спавн по весам, AABB-коллизии
             ├── devAtlasManager.js # Загрузка, переименование и удаление файлов атласов на сервере

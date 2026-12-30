@@ -51,6 +51,7 @@ Promise.all([
     highScoreEl.textContent = state.saveData.highScore;
     coinsEl.textContent = state.saveData.coins;
 
+    resizeGameCanvas();
     refreshDevMenu();
     loadAtlasImage(state.gameConfig.atlasFile, () => refreshDevMenu());
 
