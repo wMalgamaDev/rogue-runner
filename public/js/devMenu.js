@@ -8,9 +8,13 @@ const KIND_BADGES = {
     player: 'ИГРОК',
     obstacle: 'ПРЕПЯТСТВИЕ',
     floor: 'ТАЙЛ ПОЛА',
+    wall: 'ТАЙЛ СТЕНЫ',
+    ceiling: 'ТАЙЛ ПОТОЛКА',
     coin: 'БОНУС',
     decor: 'ДЕКОР'
 };
+
+const SURFACE_KINDS = ['floor', 'wall', 'ceiling'];
 
 let selectedEntityKey = 'player_run';
 let atlasEditor = null;
@@ -100,11 +104,13 @@ function loadEntityIntoForm() {
     const ent = state.gameConfig.entities[selectedEntityKey];
     if (!ent) return;
 
+    const isSurface = SURFACE_KINDS.includes(ent.kind);
+
     document.getElementById('currentEntityBadge').textContent = KIND_BADGES[ent.kind] || '';
     document.getElementById('deleteEntityBtn').classList.toggle('hidden', !ent.custom);
 
     document.getElementById('spawnWeightField').style.display = ent.kind === 'player' ? 'none' : 'flex';
-    document.getElementById('hitboxSettingsBlock').style.display = ent.kind === 'floor' ? 'none' : 'block';
+    document.getElementById('hitboxSettingsBlock').style.display = isSurface ? 'none' : 'block';
 
     document.getElementById('entLabel').value = ent.label || selectedEntityKey;
     document.getElementById('entSpawnWeight').value = ent.spawnWeight ?? 30;
@@ -139,20 +145,20 @@ function bindEntityEvents() {
         const kind = document.getElementById('newEntityKind').value;
         const label = nameInput.value.trim() || `Новый (${KIND_BADGES[kind]})`;
         const newKey = `custom_${kind}_${Date.now()}`;
-        const isFloor = kind === 'floor';
+        const isSurface = SURFACE_KINDS.includes(kind);
 
         state.gameConfig.entities[newKey] = {
             label,
             kind,
             custom: true,
-            spawnWeight: isFloor ? 50 : 30,
+            spawnWeight: isSurface ? 50 : 30,
             scale: 1,
-            drawW: isFloor ? 140 : 80,
-            drawH: isFloor ? 140 : 80,
+            drawW: isSurface ? 140 : 80,
+            drawH: isSurface ? 140 : 80,
             drawX: 0,
             drawY: 0,
-            hitW: isFloor ? 0 : 60,
-            hitH: isFloor ? 0 : 60,
+            hitW: isSurface ? 0 : 60,
+            hitH: isSurface ? 0 : 60,
             hitX: 0,
             hitY: kind === 'coin' ? 25 : 0,
             frames: []
@@ -180,7 +186,7 @@ function bindEntityEvents() {
         if (!fr) return;
         ent.drawW = fr.w;
         ent.drawH = fr.h;
-        if (ent.kind !== 'floor') {
+        if (!SURFACE_KINDS.includes(ent.kind)) {
             ent.hitW = Math.round(fr.w * 0.75);
             ent.hitH = Math.round(fr.h * 0.85);
         }
@@ -246,6 +252,9 @@ function fillGlobalForms() {
     setVal('wLaneWidth', world.laneWidth);
     setVal('wTileDepth', world.tileDepth);
     setVal('wLaneCount', String(world.laneCount));
+    setVal('wWallHeight', world.wallHeight ?? 280);
+    setCheck('wShowWalls', world.showWalls !== false);
+    setCheck('wShowCeiling', world.showCeiling !== false);
     setVal('wFloorQuality', world.floorQuality);
     setVal('wBgColor', world.bgColor);
     setVal('wFogColor', world.fogColor);
@@ -294,12 +303,15 @@ function bindGlobalSettingsEvents() {
         ['wCamYaw', 'camYaw', el => Math.min(75, Math.max(-75, parseFloat(el.value) || 0))],
         ['wCamRoll', 'camRoll', el => Math.min(60, Math.max(-60, parseFloat(el.value) || 0))],
         ['wFov', 'fov', el => Math.max(50, parseFloat(el.value) || 320)],
-        ['wCamHeight', 'camHeight', el => Math.max(0.1, parseFloat(el.value) || 0.56)],
-        ['wHorizonRatio', 'horizonRatio', el => Math.min(0.85, Math.max(0.05, parseFloat(el.value) || 0.36))],
+        ['wCamHeight', 'camHeight', el => Math.max(0.1, parseFloat(el.value) || 0.42)],
+        ['wHorizonRatio', 'horizonRatio', el => Math.min(0.85, Math.max(0.05, parseFloat(el.value) || 0.48))],
         ['wMaxZ', 'maxZ', el => Math.max(300, parseInt(el.value, 10) || 2100)],
         ['wLaneWidth', 'laneWidth', el => Math.max(40, parseInt(el.value, 10) || 140)],
         ['wTileDepth', 'tileDepth', el => Math.max(20, parseInt(el.value, 10) || 140)],
         ['wLaneCount', 'laneCount', el => parseInt(el.value, 10) || 3],
+        ['wWallHeight', 'wallHeight', el => Math.max(80, parseInt(el.value, 10) || 280)],
+        ['wShowWalls', 'showWalls', el => el.checked],
+        ['wShowCeiling', 'showCeiling', el => el.checked],
         ['wFloorQuality', 'floorQuality', el => Math.min(1, Math.max(0.15, parseFloat(el.value) || 0.45))],
         ['wBgColor', 'bgColor', el => el.value],
         ['wFogColor', 'fogColor', el => el.value]

@@ -181,6 +181,56 @@
       "custom": false,
       "atlasFile": "",
       "fps": 10
+    },
+    "wall_tile": {
+      "label": "Тайл стены (Базовый)",
+      "kind": "wall",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "atlasFile": "",
+      "fps": 10
+    },
+    "ceiling_tile": {
+      "label": "Тайл потолка (Базовый)",
+      "kind": "ceiling",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "atlasFile": "",
+      "fps": 10
     }
   },
   "physics": {
@@ -205,17 +255,20 @@
     "laneWidth": 120,
     "tileDepth": 120,
     "fov": 320,
-    "horizonRatio": 0.5,
+    "horizonRatio": 0.6,
     "camHeightRatio": 0.56,
-    "maxZ": 1800,
+    "maxZ": 2000,
     "playerZ": 180,
     "bgColor": "#000000",
     "fogDensity": 1,
     "shadowAlpha": 0.55,
-    "camHeight": 0.5,
+    "camHeight": 0.4,
     "camPitch": 0,
     "camYaw": 0,
     "camRoll": 0,
+    "wallHeight": 600,
+    "showWalls": true,
+    "showCeiling": true,
     "floorQuality": 0.45,
     "fogColor": "#000000"
   },

@@ -13,129 +13,94 @@ const DEFAULT_CONFIG = {
     atlasFile: '',
     fps: 10,
     showHitboxes: false,
+    world: {
+        fov: 320,
+        camHeight: 0.42,
+        horizonRatio: 0.48,
+        camPitch: 0,
+        camYaw: 0,
+        camRoll: 0,
+        maxZ: 2100,
+        laneWidth: 140,
+        tileDepth: 140,
+        laneCount: 3,
+        wallHeight: 280,
+        showWalls: true,
+        showCeiling: true,
+        floorQuality: 0.45,
+        bgColor: '#000000',
+        fogColor: '#000000'
+    },
     physics: {
         baseSpeed: 15,
         maxSpeed: 34,
         speedGrowth: 0.004,
-        scoreMultiplier: 0.05,
+        scoreMult: 0.05,
         jumpForce: 22,
         gravity: 1.3,
-        fastFallSpeed: 26,
+        fastFall: 26,
         slideDuration: 35,
         laneLerp: 0.25,
-        spawnInterval: 650,
-        doubleObstacleChance: 0.45,
-        bonusChance: 0.80
+        swipeThreshold: 25
     },
-    world: {
-        laneCount: 3,
-        laneWidth: 140,
-        tileDepth: 140,
-        fov: 320,
-        horizonRatio: 0.36,
-        camHeightRatio: 0.56,
-        maxZ: 2100,
-        playerZ: 180,
-        bgColor: '#000000',
-        fogDensity: 1.0,
-        shadowAlpha: 0.55
+    spawn: {
+        spawnDist: 650,
+        doubleObsChance: 0.45,
+        bonusChance: 0.8,
+        collisionDepth: 25,
+        shadowAlpha: 0.55,
+        godMode: false
     },
     entities: {
         player_run: {
-            label: 'Игрок: Бег (run)',
-            kind: 'player',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 0,
-            scale: 1,
-            drawW: 80, drawH: 105, drawX: 0, drawY: 0,
-            hitW: 45, hitH: 90, hitX: 0, hitY: 0,
-            frames: []
+            label: 'Игрок: Бег (run)', kind: 'player', custom: false, spawnWeight: 0,
+            scale: 1, drawW: 80, drawH: 105, drawX: 0, drawY: 0,
+            hitW: 45, hitH: 90, hitX: 0, hitY: 0, frames: []
         },
         player_jump: {
-            label: 'Игрок: Прыжок (jump)',
-            kind: 'player',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 0,
-            scale: 1,
-            drawW: 80, drawH: 105, drawX: 0, drawY: 0,
-            hitW: 45, hitH: 85, hitX: 0, hitY: 0,
-            frames: []
+            label: 'Игрок: Прыжок (jump)', kind: 'player', custom: false, spawnWeight: 0,
+            scale: 1, drawW: 80, drawH: 105, drawX: 0, drawY: 0,
+            hitW: 45, hitH: 85, hitX: 0, hitY: 0, frames: []
         },
         player_slide: {
-            label: 'Игрок: Подкат (slide)',
-            kind: 'player',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 0,
-            scale: 1,
-            drawW: 90, drawH: 55, drawX: 0, drawY: 0,
-            hitW: 50, hitH: 45, hitX: 0, hitY: 0,
-            frames: []
+            label: 'Игрок: Подкат (slide)', kind: 'player', custom: false, spawnWeight: 0,
+            scale: 1, drawW: 90, drawH: 55, drawX: 0, drawY: 0,
+            hitW: 50, hitH: 45, hitX: 0, hitY: 0, frames: []
         },
         obstacle_block: {
-            label: 'Препятствие: Блок',
-            kind: 'obstacle',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 40,
-            scale: 1,
-            drawW: 105, drawH: 75, drawX: 0, drawY: 0,
-            hitW: 85, hitH: 55, hitX: 0, hitY: 0,
-            frames: []
+            label: 'Препятствие: Блок', kind: 'obstacle', custom: false, spawnWeight: 40,
+            scale: 1, drawW: 105, drawH: 75, drawX: 0, drawY: 0,
+            hitW: 85, hitH: 55, hitX: 0, hitY: 0, frames: []
         },
         obstacle_tall: {
-            label: 'Препятствие: Стена',
-            kind: 'obstacle',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 30,
-            scale: 1,
-            drawW: 110, drawH: 145, drawX: 0, drawY: 0,
-            hitW: 85, hitH: 140, hitX: 0, hitY: 0,
-            frames: []
+            label: 'Препятствие: Стена', kind: 'obstacle', custom: false, spawnWeight: 30,
+            scale: 1, drawW: 110, drawH: 145, drawX: 0, drawY: 0,
+            hitW: 85, hitH: 140, hitX: 0, hitY: 0, frames: []
         },
         obstacle_high: {
-            label: 'Препятствие: Балка',
-            kind: 'obstacle',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 30,
-            scale: 1,
-            drawW: 120, drawH: 75, drawX: 0, drawY: 0,
-            hitW: 95, hitH: 70, hitX: 0, hitY: 55,
-            frames: []
+            label: 'Препятствие: Балка', kind: 'obstacle', custom: false, spawnWeight: 30,
+            scale: 1, drawW: 120, drawH: 75, drawX: 0, drawY: 0,
+            hitW: 95, hitH: 70, hitX: 0, hitY: 55, frames: []
         },
         coin: {
-            label: 'Монетка',
-            kind: 'coin',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 75,
-            scale: 1,
-            drawW: 50, drawH: 50, drawX: 0, drawY: 0,
-            hitW: 55, hitH: 55, hitX: 0, hitY: 25,
-            frames: []
+            label: 'Монетка', kind: 'coin', custom: false, spawnWeight: 75,
+            scale: 1, drawW: 50, drawH: 50, drawX: 0, drawY: 0,
+            hitW: 55, hitH: 55, hitX: 0, hitY: 25, frames: []
         },
         floor_tile: {
-            label: 'Тайл пола (Базовый)',
-            kind: 'floor',
-            custom: false,
-            atlasFile: '',
-            fps: 10,
-            spawnWeight: 100,
-            scale: 1,
-            drawW: 140, drawH: 140, drawX: 0, drawY: 0,
-            hitW: 0, hitH: 0, hitX: 0, hitY: 0,
-            frames: []
+            label: 'Тайл пола (Базовый)', kind: 'floor', custom: false, spawnWeight: 100,
+            scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+            hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
+        },
+        wall_tile: {
+            label: 'Тайл стены (Базовый)', kind: 'wall', custom: false, spawnWeight: 100,
+            scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+            hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
+        },
+        ceiling_tile: {
+            label: 'Тайл потолка (Базовый)', kind: 'ceiling', custom: false, spawnWeight: 100,
+            scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+            hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
         }
     }
 };
@@ -180,65 +145,35 @@ function listAtlases() {
     return fs.readdirSync(ATLAS_DIR).filter(f => /\.(png|jpe?g|webp)$/i.test(f));
 }
 
-function migrateConfig(raw) {
-    if (!raw || !raw.entities) return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-    raw.physics = { ...DEFAULT_CONFIG.physics, ...(raw.physics || {}) };
-    raw.world = { ...DEFAULT_CONFIG.world, ...(raw.world || {}) };
-    if (typeof raw.fps !== 'number') raw.fps = 10;
-
-    for (const [key, ent] of Object.entries(raw.entities)) {
-        if (typeof ent.atlasFile !== 'string') ent.atlasFile = '';
-        if (typeof ent.fps !== 'number') ent.fps = raw.fps || 10;
-        if (typeof ent.scale !== 'number') ent.scale = 1;
-        if (typeof ent.drawX !== 'number') ent.drawX = 0;
-        if (typeof ent.drawY !== 'number') ent.drawY = 0;
-        if (typeof ent.hitX !== 'number') ent.hitX = 0;
-        if (typeof ent.hitY !== 'number') ent.hitY = 0;
-        if (typeof ent.spawnWeight !== 'number') ent.spawnWeight = key === 'floor_tile' ? 100 : 30;
-        if (!ent.kind) {
-            if (key.startsWith('player_')) ent.kind = 'player';
-            else if (key === 'coin') ent.kind = 'coin';
-            else if (key.startsWith('floor')) ent.kind = 'floor';
-            else ent.kind = 'obstacle';
-        }
-        if (typeof ent.custom !== 'boolean') ent.custom = !DEFAULT_CONFIG.entities[key];
-    }
-    return raw;
-}
-
 const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const urlPath = req.url.split('?')[0];
 
     try {
         if (urlPath === '/api/save') {
-            if (req.method === 'GET') {
-                return sendJson(res, 200, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
-            }
+            if (req.method === 'GET') return sendJson(res, 200, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
             if (req.method === 'POST') {
-                const body = await readBody(req);
-                fs.writeFileSync(SAVE_FILE, JSON.stringify(JSON.parse(body), null, 2));
+                fs.writeFileSync(SAVE_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
                 return sendJson(res, 200, { status: 'ok' });
             }
         }
 
         if (urlPath === '/api/config') {
             if (req.method === 'GET') {
-                const raw = migrateConfig(JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')));
+                let raw = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+                if (!raw.entities) raw = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+                raw.world = { ...DEFAULT_CONFIG.world, ...(raw.world || {}) };
+                raw.physics = { ...DEFAULT_CONFIG.physics, ...(raw.physics || {}) };
+                raw.spawn = { ...DEFAULT_CONFIG.spawn, ...(raw.spawn || {}) };
+                if (!raw.entities.wall_tile) raw.entities.wall_tile = DEFAULT_CONFIG.entities.wall_tile;
+                if (!raw.entities.ceiling_tile) raw.entities.ceiling_tile = DEFAULT_CONFIG.entities.ceiling_tile;
                 fs.writeFileSync(CONFIG_FILE, JSON.stringify(raw, null, 2));
                 return sendJson(res, 200, raw);
             }
             if (req.method === 'POST') {
-                const body = await readBody(req);
-                fs.writeFileSync(CONFIG_FILE, JSON.stringify(JSON.parse(body), null, 2));
+                fs.writeFileSync(CONFIG_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
                 return sendJson(res, 200, { status: 'ok' });
             }
-        }
-
-        if (urlPath === '/api/reset-config' && req.method === 'POST') {
-            const fresh = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-            fs.writeFileSync(CONFIG_FILE, JSON.stringify(fresh, null, 2));
-            return sendJson(res, 200, fresh);
         }
 
         if (urlPath === '/api/atlases' && req.method === 'GET') {
@@ -266,11 +201,8 @@ const server = http.createServer(async (req, res) => {
             const safeNew = baseNew + oldExt;
             const oldPath = path.join(ATLAS_DIR, safeOld);
             const newPath = path.join(ATLAS_DIR, safeNew);
-
             if (!fs.existsSync(oldPath)) return sendJson(res, 404, { error: 'Файл не найден' });
-            if (fs.existsSync(newPath) && safeOld !== safeNew) {
-                return sendJson(res, 400, { error: 'Файл с таким именем уже существует' });
-            }
+            if (fs.existsSync(newPath) && safeOld !== safeNew) return sendJson(res, 400, { error: 'Имя занято' });
 
             fs.renameSync(oldPath, newPath);
             return sendJson(res, 200, { status: 'ok', filename: safeNew, files: listAtlases() });
@@ -278,15 +210,13 @@ const server = http.createServer(async (req, res) => {
 
         if (urlPath === '/api/delete-atlas' && req.method === 'POST') {
             const { filename } = JSON.parse(await readBody(req));
-            const safeName = path.basename(filename);
-            const targetPath = path.join(ATLAS_DIR, safeName);
+            const targetPath = path.join(ATLAS_DIR, path.basename(filename));
             if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
             return sendJson(res, 200, { status: 'ok', files: listAtlases() });
         }
 
         if (urlPath.startsWith('/atlases/')) {
-            const fileName = path.basename(urlPath);
-            const filePath = path.join(ATLAS_DIR, fileName);
+            const filePath = path.join(ATLAS_DIR, path.basename(urlPath));
             if (fs.existsSync(filePath)) {
                 const ext = path.extname(filePath).toLowerCase();
                 res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });

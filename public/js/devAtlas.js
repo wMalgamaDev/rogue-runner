@@ -198,7 +198,8 @@ export class AtlasEditor {
         prCtx.lineWidth = 1.5;
         prCtx.strokeRect(dx, dy, dw, dh);
 
-        if (ent.kind !== 'floor' && sHitW > 0 && sHitH > 0) {
+        const isSurface = ['floor', 'wall', 'ceiling'].includes(ent.kind);
+        if (!isSurface && sHitW > 0 && sHitH > 0) {
             const hw = sHitW * viewScale;
             const hh = sHitH * viewScale;
             const hx = centerX + sHitX * viewScale - hw / 2;

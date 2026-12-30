@@ -175,11 +175,14 @@ window.onunhandledrejection = function(e) {
                     <div class="grid-2" style="margin-bottom: 6px;">
                         <input type="text" id="newEntityName" placeholder="Имя нового тайла">
                         <select id="newEntityKind">
-                            <option value="obstacle">Препятствие (урон)</option>
-                            <option value="floor">Тайл пола (дорога)</option>
-                            <option value="coin">Монета / Бонус</option>
-                            <option value="decor">Декор (без урона)</option>
-                        </select>
+    <option value="obstacle">Препятствие (урон)</option>
+    <option value="floor">Тайл пола</option>
+    <option value="wall">Тайл стены</option>
+    <option value="ceiling">Тайл потолка</option>
+    <option value="coin">Монета / Бонус</option>
+    <option value="decor">Декор (без урона)</option>
+</select>
+
                     </div>
                     <button class="small-btn" id="createEntityBtn" style="width: 100%;">+ СОЗДАТЬ НОВЫЙ ОБЪЕКТ</button>
                 </div>
@@ -271,6 +274,16 @@ window.onunhandledrejection = function(e) {
                 </div>
                 <div class="dev-section">
                     <h3>Геометрия дороги и цвета</h3>
+                    <div class="field"><span>Высота коридора (px):</span><input type="number" id="wWallHeight" min="80" max="1000" step="10"></div>
+<div class="row" style="grid-column: span 2; margin-bottom: 0;">
+    <label style="font-size: 12px; display: flex; align-items: center; gap: 6px; margin-right: 12px;">
+        <input type="checkbox" id="wShowWalls"> Стены коридора
+    </label>
+    <label style="font-size: 12px; display: flex; align-items: center; gap: 6px;">
+        <input type="checkbox" id="wShowCeiling"> Потолок коридора
+    </label>
+</div>
+
                     <div class="grid-2">
                         <div class="field"><span>Дальность прорисовки (MAX_Z):</span><input type="number" id="wMaxZ" min="500" max="5000" step="100"></div>
                         <div class="field"><span>Ширина полосы (px):</span><input type="number" id="wLaneWidth" min="60" max="300" step="5"></div>

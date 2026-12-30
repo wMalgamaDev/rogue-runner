@@ -1,16 +1,20 @@
 import { state, DEFAULT_WORLD } from './state.js';
 import { getCameraBasis, projectPoint3D } from './camera3d.js';
 
-const floorSrcCanvas = document.createElement('canvas');
-const floorSrcCtx = floorSrcCanvas.getContext('2d', { willReadFrequently: true });
+const srcCanvas = document.createElement('canvas');
+const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
 
-const floorRenderCanvas = document.createElement('canvas');
-const floorRenderCtx = floorRenderCanvas.getContext('2d');
-let floorRenderImgData = null;
+const renderCanvas = document.createElement('canvas');
+const renderCtx = renderCanvas.getContext('2d');
+let renderImgData = null;
 
-let floorTexPool = [];
-let floorTotalWeight = 0;
-let lastFloorCacheSignature = '';
+// Отдельные пулы текстур для пола, стен и потолка
+let surfacePools = {
+    floor: { list: [], totalWeight: 0 },
+    wall: { list: [], totalWeight: 0 },
+    ceiling: { list: [], totalWeight: 0 }
+};
+let lastSurfaceSignature = '';
 
 function hexToRgb(hex) {
     const clean = (hex || '#000000').replace('#', '');
@@ -34,74 +38,78 @@ export function resizeFloorBuffer(vp = null) {
     const bufW = Math.max(120, Math.floor(width * quality));
     const bufH = Math.max(80, Math.floor(height * quality));
 
-    if (floorRenderCanvas.width !== bufW || floorRenderCanvas.height !== bufH) {
-        floorRenderCanvas.width = bufW;
-        floorRenderCanvas.height = bufH;
-        floorRenderImgData = floorRenderCtx.createImageData(bufW, bufH);
+    if (renderCanvas.width !== bufW || renderCanvas.height !== bufH) {
+        renderCanvas.width = bufW;
+        renderCanvas.height = bufH;
+        renderImgData = renderCtx.createImageData(bufW, bufH);
     }
 }
 
-function updateFloorTexturePool(animTime) {
+function updateSurfacePools(animTime) {
     const cfg = state.gameConfig;
     if (!state.atlasLoaded || !state.atlasImage || !cfg) {
-        floorTexPool = [];
-        return;
-    }
-
-    const floorEntities = Object.entries(cfg.entities)
-        .filter(([, ent]) => ent.kind === 'floor' && (ent.spawnWeight || 0) > 0 && ent.frames && ent.frames.length > 0);
-
-    if (floorEntities.length === 0) {
-        floorTexPool = [];
+        surfacePools = {
+            floor: { list: [], totalWeight: 0 },
+            wall: { list: [], totalWeight: 0 },
+            ceiling: { list: [], totalWeight: 0 }
+        };
         return;
     }
 
     const animStep = Math.floor(animTime * cfg.fps);
-    const sig = cfg.atlasFile + '|' + floorEntities.map(([k, ent]) => {
+    const surfaceKinds = ['floor', 'wall', 'ceiling'];
+    const relevant = Object.entries(cfg.entities)
+        .filter(([, ent]) => surfaceKinds.includes(ent.kind) && (ent.spawnWeight || 0) > 0 && ent.frames && ent.frames.length > 0);
+
+    const sig = cfg.atlasFile + '|' + relevant.map(([k, ent]) => {
         const fIdx = animStep % ent.frames.length;
         const fr = ent.frames[fIdx];
-        return `${k}:${ent.spawnWeight}:${fIdx}:${fr.x},${fr.y},${fr.w},${fr.h}`;
+        return `${k}:${ent.kind}:${ent.spawnWeight}:${fIdx}:${fr.x},${fr.y},${fr.w},${fr.h}`;
     }).join(';');
 
-    if (sig === lastFloorCacheSignature && !state.floorCacheDirty) return;
+    if (sig === lastSurfaceSignature && !state.floorCacheDirty) return;
 
-    const newPool = [];
-    let totalW = 0;
+    const nextPools = {
+        floor: { list: [], totalWeight: 0 },
+        wall: { list: [], totalWeight: 0 },
+        ceiling: { list: [], totalWeight: 0 }
+    };
 
-    for (const [key, ent] of floorEntities) {
+    for (const [key, ent] of relevant) {
         const fr = ent.frames[animStep % ent.frames.length];
         if (!fr || fr.w <= 0 || fr.h <= 0) continue;
 
-        floorSrcCanvas.width = fr.w;
-        floorSrcCanvas.height = fr.h;
-        floorSrcCtx.imageSmoothingEnabled = false;
-        floorSrcCtx.clearRect(0, 0, fr.w, fr.h);
-        floorSrcCtx.drawImage(state.atlasImage, fr.x, fr.y, fr.w, fr.h, 0, 0, fr.w, fr.h);
+        srcCanvas.width = fr.w;
+        srcCanvas.height = fr.h;
+        srcCtx.imageSmoothingEnabled = false;
+        srcCtx.clearRect(0, 0, fr.w, fr.h);
+        srcCtx.drawImage(state.atlasImage, fr.x, fr.y, fr.w, fr.h, 0, 0, fr.w, fr.h);
 
-        const pixels = floorSrcCtx.getImageData(0, 0, fr.w, fr.h).data;
-        totalW += ent.spawnWeight;
-        newPool.push({ key, cumWeight: totalW, pixels, w: fr.w, h: fr.h });
+        const pixels = srcCtx.getImageData(0, 0, fr.w, fr.h).data;
+        const pool = nextPools[ent.kind];
+        pool.totalWeight += ent.spawnWeight;
+        pool.list.push({ key, cumWeight: pool.totalWeight, pixels, w: fr.w, h: fr.h });
     }
 
-    floorTexPool = newPool;
-    floorTotalWeight = totalW;
-    lastFloorCacheSignature = sig;
+    surfacePools = nextPools;
+    lastSurfaceSignature = sig;
     state.floorCacheDirty = false;
 }
 
-function pickFloorTileForCell(tileX, tileZ) {
-    if (floorTexPool.length === 1) return floorTexPool[0];
-    let h = Math.imul(tileX + 101, 374761393) + Math.imul(tileZ, 668265263);
+function pickSurfaceTile(pool, c1, c2, salt) {
+    if (pool.list.length === 1) return pool.list[0];
+    let h = Math.imul(c1 + salt, 374761393) + Math.imul(c2, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     const norm = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-    const target = norm * floorTotalWeight;
+    const target = norm * pool.totalWeight;
 
-    for (let i = 0; i < floorTexPool.length; i++) {
-        if (target <= floorTexPool[i].cumWeight) return floorTexPool[i];
+    for (let i = 0; i < pool.list.length; i++) {
+        if (target <= pool.list[i].cumWeight) return pool.list[i];
     }
-    return floorTexPool[floorTexPool.length - 1];
+    return pool.list[pool.list.length - 1];
 }
 
+// Честный 3D Raycast коридора (Пол + Потолок + Левая и Правая стены)
 export function draw3DPerspectiveFloor(ctx, vp = null) {
     const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
     const width = vp ? vp.width : state.width;
@@ -109,25 +117,31 @@ export function draw3DPerspectiveFloor(ctx, vp = null) {
     const worldDistance = vp ? vp.worldDistance : state.worldDistance;
     const animTime = vp ? vp.animTime : state.animTime;
 
-    updateFloorTexturePool(animTime);
+    updateSurfacePools(animTime);
     resizeFloorBuffer({ width, height });
 
-    const bufW = floorRenderCanvas.width;
-    const bufH = floorRenderCanvas.height;
-    if (!floorRenderImgData) return;
+    const bufW = renderCanvas.width;
+    const bufH = renderCanvas.height;
+    if (!renderImgData) return;
 
     const basis = getCameraBasis({ width, height });
-    const dst = floorRenderImgData.data;
+    const dst = renderImgData.data;
 
     const lanes = wCfg.laneCount || 3;
     const laneWidth = wCfg.laneWidth;
     const tileDepth = wCfg.tileDepth;
     const maxZ = wCfg.maxZ;
-    const roadHalfWidth = laneWidth * (lanes / 2);
+    const wallHeight = Math.max(60, wCfg.wallHeight || 280);
+    const showWalls = wCfg.showWalls !== false;
+    const showCeiling = wCfg.showCeiling !== false;
 
+    const roadHalfWidth = laneWidth * (lanes / 2);
     const bgRgb = hexToRgb(wCfg.bgColor);
     const fogRgb = hexToRgb(wCfg.fogColor);
-    const hasPool = floorTexPool.length > 0;
+
+    const floorPool = surfacePools.floor;
+    const wallPool = surfacePools.wall;
+    const ceilPool = surfacePools.ceiling;
 
     const scaleX = width / bufW;
     const scaleY = height / bufH;
@@ -146,68 +160,146 @@ export function draw3DPerspectiveFloor(ctx, vp = null) {
 
         for (let bx = 0; bx < bufW; bx++) {
             const idx = rowOffset + bx * 4;
-            const dirY = baseDirY + xc * basis.ry;
 
+            const dirX = baseDirX + xc * basis.rx;
+            const dirY = baseDirY + xc * basis.ry;
+            const dirZ = baseDirZ + xc * basis.rz;
+
+            let bestT = Infinity;
+            let hitType = 0; // 1 = floor, 2 = ceiling, 3 = leftWall, 4 = rightWall
+            let hitX = 0, hitY = 0, hitZ = 0;
+
+            // 1. Пол (y = 0)
             if (dirY < -0.0005) {
                 const t = -basis.camY / dirY;
-                const hitZ = basis.camZ + t * (baseDirZ + xc * basis.rz);
-
-                if (hitZ >= 0 && hitZ <= maxZ) {
-                    const hitX = basis.camX + t * (baseDirX + xc * basis.rx);
-
-                    if (hitX >= -roadHalfWidth && hitX <= roadHalfWidth) {
-                        const fog = Math.min(1, Math.max(0, hitZ / maxZ));
-                        const invFog = 1 - fog;
-
-                        const worldZ = hitZ + worldDistance;
-                        const tileZ = Math.floor(worldZ / tileDepth);
-                        const vNorm = (((worldZ % tileDepth) + tileDepth) % tileDepth) / tileDepth;
-
-                        const lanePos = (hitX + roadHalfWidth) / laneWidth;
-                        const tileX = Math.floor(lanePos);
-                        const uNorm = lanePos - tileX;
-
-                        let r, g, b;
-                        if (hasPool) {
-                            const tileTex = pickFloorTileForCell(tileX, tileZ);
-                            const texX = Math.min(tileTex.w - 1, Math.floor(uNorm * tileTex.w));
-                            const texY = Math.min(tileTex.h - 1, Math.floor((1 - vNorm) * tileTex.h));
-                            const tIdx = (texY * tileTex.w + texX) * 4;
-                            const alpha = tileTex.pixels[tIdx + 3] / 255;
-
-                            r = tileTex.pixels[tIdx] * alpha + bgRgb.r * (1 - alpha);
-                            g = tileTex.pixels[tIdx + 1] * alpha + bgRgb.g * (1 - alpha);
-                            b = tileTex.pixels[tIdx + 2] * alpha + bgRgb.b * (1 - alpha);
-                        } else {
-                            const isEven = ((tileX + tileZ) & 1) === 0;
-                            r = isEven ? 38 : 22;
-                            g = isEven ? 38 : 22;
-                            b = isEven ? 38 : 22;
+                if (t > 0 && t < bestT) {
+                    const z = basis.camZ + t * dirZ;
+                    if (z >= 0 && z <= maxZ) {
+                        const x = basis.camX + t * dirX;
+                        if (x >= -roadHalfWidth && x <= roadHalfWidth) {
+                            bestT = t; hitType = 1; hitX = x; hitZ = z;
                         }
-
-                        dst[idx] = r * invFog + fogRgb.r * fog;
-                        dst[idx + 1] = g * invFog + fogRgb.g * fog;
-                        dst[idx + 2] = b * invFog + fogRgb.b * fog;
-                        dst[idx + 3] = 255;
-
-                        xc += stepXc;
-                        continue;
                     }
                 }
             }
 
-            dst[idx] = bgRgb.r;
-            dst[idx + 1] = bgRgb.g;
-            dst[idx + 2] = bgRgb.b;
-            dst[idx + 3] = 255;
+            // 2. Потолок (y = wallHeight)
+            if (showCeiling && dirY > 0.0005) {
+                const t = (wallHeight - basis.camY) / dirY;
+                if (t > 0 && t < bestT) {
+                    const z = basis.camZ + t * dirZ;
+                    if (z >= 0 && z <= maxZ) {
+                        const x = basis.camX + t * dirX;
+                        if (x >= -roadHalfWidth && x <= roadHalfWidth) {
+                            bestT = t; hitType = 2; hitX = x; hitZ = z;
+                        }
+                    }
+                }
+            }
+
+            // 3. Левая стена (x = -roadHalfWidth)
+            if (showWalls && dirX < -0.0005) {
+                const t = (-roadHalfWidth - basis.camX) / dirX;
+                if (t > 0 && t < bestT) {
+                    const z = basis.camZ + t * dirZ;
+                    if (z >= 0 && z <= maxZ) {
+                        const y = basis.camY + t * dirY;
+                        if (y >= 0 && y <= wallHeight) {
+                            bestT = t; hitType = 3; hitY = y; hitZ = z;
+                        }
+                    }
+                }
+            }
+
+            // 4. Правая стена (x = +roadHalfWidth)
+            if (showWalls && dirX > 0.0005) {
+                const t = (roadHalfWidth - basis.camX) / dirX;
+                if (t > 0 && t < bestT) {
+                    const z = basis.camZ + t * dirZ;
+                    if (z >= 0 && z <= maxZ) {
+                        const y = basis.camY + t * dirY;
+                        if (y >= 0 && y <= wallHeight) {
+                            bestT = t; hitType = 4; hitY = y; hitZ = z;
+                        }
+                    }
+                }
+            }
+
+            if (hitType > 0) {
+                const fog = Math.min(1, Math.max(0, hitZ / maxZ));
+                const invFog = 1 - fog;
+                const worldZ = hitZ + worldDistance;
+                const tileZ = Math.floor(worldZ / tileDepth);
+                const zNorm = (((worldZ % tileDepth) + tileDepth) % tileDepth) / tileDepth;
+
+                let r = 0, g = 0, b = 0;
+
+                if (hitType === 1 || hitType === 2) {
+                    // Пол или потолок
+                    const lanePos = (hitX + roadHalfWidth) / laneWidth;
+                    const tileX = Math.floor(lanePos);
+                    const uNorm = lanePos - tileX;
+                    const pool = hitType === 1 ? floorPool : ceilPool;
+
+                    if (pool.list.length > 0) {
+                        const tex = pickSurfaceTile(pool, tileX, tileZ, hitType === 1 ? 101 : 307);
+                        const texX = Math.min(tex.w - 1, Math.floor(uNorm * tex.w));
+                        const texY = Math.min(tex.h - 1, Math.floor((1 - zNorm) * tex.h));
+                        const tIdx = (texY * tex.w + texX) * 4;
+                        const alpha = tex.pixels[tIdx + 3] / 255;
+
+                        r = tex.pixels[tIdx] * alpha + bgRgb.r * (1 - alpha);
+                        g = tex.pixels[tIdx + 1] * alpha + bgRgb.g * (1 - alpha);
+                        b = tex.pixels[tIdx + 2] * alpha + bgRgb.b * (1 - alpha);
+                    } else {
+                        const isEven = ((tileX + tileZ) & 1) === 0;
+                        const shade = hitType === 1 ? (isEven ? 38 : 22) : (isEven ? 24 : 14);
+                        r = shade; g = shade; b = shade;
+                    }
+                } else {
+                    // Левая или правая стена (тайлы укладываются по глубине Z и высоте Y с шагом laneWidth)
+                    const heightPos = hitY / laneWidth;
+                    const tileY = Math.floor(heightPos);
+                    const vHeightNorm = heightPos - tileY;
+
+                    if (wallPool.list.length > 0) {
+                        const tex = pickSurfaceTile(wallPool, tileY, tileZ, hitType === 3 ? 509 : 701);
+                        const uWall = hitType === 3 ? zNorm : (1 - zNorm);
+                        const texX = Math.min(tex.w - 1, Math.floor(uWall * tex.w));
+                        const texY = Math.min(tex.h - 1, Math.floor((1 - vHeightNorm) * tex.h));
+                        const tIdx = (texY * tex.w + texX) * 4;
+                        const alpha = tex.pixels[tIdx + 3] / 255;
+
+                        r = tex.pixels[tIdx] * alpha + bgRgb.r * (1 - alpha);
+                        g = tex.pixels[tIdx + 1] * alpha + bgRgb.g * (1 - alpha);
+                        b = tex.pixels[tIdx + 2] * alpha + bgRgb.b * (1 - alpha);
+                    } else {
+                        // Фоллбэк-кирпичики/панели на стенах (чуть темнее пола для объема)
+                        const isEven = ((tileY + tileZ) & 1) === 0;
+                        const shade = isEven ? 30 : 18;
+                        r = shade; g = shade; b = shade;
+                    }
+                }
+
+                dst[idx] = r * invFog + fogRgb.r * fog;
+                dst[idx + 1] = g * invFog + fogRgb.g * fog;
+                dst[idx + 2] = b * invFog + fogRgb.b * fog;
+                dst[idx + 3] = 255;
+            } else {
+                // Дальний выход из тоннеля / фон
+                dst[idx] = bgRgb.r;
+                dst[idx + 1] = bgRgb.g;
+                dst[idx + 2] = bgRgb.b;
+                dst[idx + 3] = 255;
+            }
 
             xc += stepXc;
         }
     }
 
-    floorRenderCtx.putImageData(floorRenderImgData, 0, 0);
+    renderCtx.putImageData(renderImgData, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(floorRenderCanvas, 0, 0, width, height);
+    ctx.drawImage(renderCanvas, 0, 0, width, height);
 }
 
 export function drawConfiguredBillboard(ctx, entityKey, worldX, baseWorldY, worldZ, fallbackColor, label, vp = null) {
@@ -268,7 +360,6 @@ export function drawConfiguredBillboard(ctx, entityKey, worldX, baseWorldY, worl
         if (!hitPos.behind) {
             const hw = ent.hitW * sc * hitPos.scale;
             const hh = ent.hitH * sc * hitPos.scale * pitchSquash;
-
             ctx.save();
             ctx.translate(hitPos.x, hitPos.y);
             if (rollRad !== 0) ctx.rotate(-rollRad);

@@ -1,7 +1,7 @@
 export const DEFAULT_WORLD = {
     fov: 320,
-    camHeight: 0.56,
-    horizonRatio: 0.36,
+    camHeight: 0.42,
+    horizonRatio: 0.48,
     camPitch: 0,
     camYaw: 0,
     camRoll: 0,
@@ -9,6 +9,9 @@ export const DEFAULT_WORLD = {
     laneWidth: 140,
     tileDepth: 140,
     laneCount: 3,
+    wallHeight: 280,
+    showWalls: true,
+    showCeiling: true,
     floorQuality: 0.45,
     bgColor: '#000000',
     fogColor: '#000000'
@@ -76,6 +79,16 @@ export const DEFAULT_ENTITIES = {
         label: 'Тайл пола (Базовый)', kind: 'floor', custom: false, spawnWeight: 100,
         scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
         hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
+    },
+    wall_tile: {
+        label: 'Тайл стены (Базовый)', kind: 'wall', custom: false, spawnWeight: 100,
+        scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+        hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
+    },
+    ceiling_tile: {
+        label: 'Тайл потолка (Базовый)', kind: 'ceiling', custom: false, spawnWeight: 100,
+        scale: 1, drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+        hitW: 0, hitH: 0, hitX: 0, hitY: 0, frames: []
     }
 };
 
@@ -117,6 +130,9 @@ export function ensureFullConfig(cfg) {
     cfg.spawn = { ...DEFAULT_SPAWN, ...(cfg.spawn || {}) };
     if (!cfg.entities || Object.keys(cfg.entities).length === 0) {
         cfg.entities = JSON.parse(JSON.stringify(DEFAULT_ENTITIES));
+    } else {
+        if (!cfg.entities.wall_tile) cfg.entities.wall_tile = JSON.parse(JSON.stringify(DEFAULT_ENTITIES.wall_tile));
+        if (!cfg.entities.ceiling_tile) cfg.entities.ceiling_tile = JSON.parse(JSON.stringify(DEFAULT_ENTITIES.ceiling_tile));
     }
     if (typeof cfg.fps !== 'number') cfg.fps = 10;
     if (typeof cfg.showHitboxes !== 'boolean') cfg.showHitboxes = false;
