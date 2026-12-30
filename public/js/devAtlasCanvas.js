@@ -1,10 +1,9 @@
-import { state, loadAtlasImage, DEFAULT_WORLD } from './state.js';
-import { ProjectStorage } from './storage.js';
+import { state } from './state.js';
+import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
 
-export class AtlasEditor {
-    constructor(getCurrentEntity, onFramesUpdated) {
+export class AtlasCanvasEditor {
+    constructor(getCurrentEntity) {
         this.getCurrentEntity = getCurrentEntity;
-        this.onFramesUpdated = onFramesUpdated;
         this.selectedFrameIndex = 0;
         this.zoom = 2;
         this.toolMode = 'select';
@@ -12,8 +11,6 @@ export class AtlasEditor {
         this.selStart = { x: 0, y: 0 };
         this.dragStart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
 
-        this.fileSelect = document.getElementById('atlasFileSelect');
-        this.fileInput = document.getElementById('atlasInput');
         this.viewport = document.getElementById('atlasViewport');
         this.canvas = document.getElementById('atlasCanvas');
         this.ctx = this.canvas.getContext('2d');
@@ -26,22 +23,6 @@ export class AtlasEditor {
         this.zoomLabel = document.getElementById('zoomLabel');
 
         this.bindEvents();
-    }
-
-    renderFileSelect() {
-        this.fileSelect.innerHTML = '';
-        const emptyOpt = document.createElement('option');
-        emptyOpt.value = '';
-        emptyOpt.textContent = state.atlasFilesList.length ? '-- Выберите атлас --' : '-- Нет атласов --';
-        this.fileSelect.appendChild(emptyOpt);
-
-        state.atlasFilesList.forEach(f => {
-            const opt = document.createElement('option');
-            opt.value = f;
-            opt.textContent = f;
-            this.fileSelect.appendChild(opt);
-        });
-        this.fileSelect.value = state.gameConfig?.atlasFile || '';
     }
 
     renderFramesList() {
@@ -93,7 +74,7 @@ export class AtlasEditor {
             btn.addEventListener('click', () => {
                 const idx = parseInt(btn.dataset.idx, 10);
                 ent.frames.splice(idx, 1);
-                state.floorCacheDirty = true;
+                state.textureRevision++;
                 this.renderFramesList();
                 this.drawAtlas();
                 this.drawPreview();
@@ -105,7 +86,7 @@ export class AtlasEditor {
                 const idx = parseInt(inp.dataset.idx, 10);
                 const prop = inp.dataset.prop;
                 ent.frames[idx][prop] = Math.max(0, parseInt(inp.value, 10) || 0);
-                state.floorCacheDirty = true;
+                state.textureRevision++;
                 this.drawAtlas();
                 this.drawPreview();
             });
@@ -130,7 +111,7 @@ export class AtlasEditor {
         } else {
             ctx.fillStyle = '#666';
             ctx.font = '12px monospace';
-            ctx.fillText('Загрузите PNG/JPG атлас ниже', 16, 36);
+            ctx.fillText('Загрузите PNG/JPG атлас выше', 16, 36);
         }
 
         const ent = this.getCurrentEntity();
@@ -158,7 +139,7 @@ export class AtlasEditor {
         prCtx.imageSmoothingEnabled = false;
         prCtx.clearRect(0, 0, cw, ch);
 
-        const laneW = (state.gameConfig?.world || DEFAULT_WORLD).laneWidth;
+        const laneW = (state.gameConfig?.world || buildDefaultGroup('world')).laneWidth;
         const sc = ent.scale || 1;
         const sDrawW = ent.drawW * sc;
         const sDrawH = ent.drawH * sc;
@@ -198,8 +179,8 @@ export class AtlasEditor {
         prCtx.lineWidth = 1.5;
         prCtx.strokeRect(dx, dy, dw, dh);
 
-        const isSurface = ['floor', 'wall', 'ceiling'].includes(ent.kind);
-        if (!isSurface && sHitW > 0 && sHitH > 0) {
+        const meta = ENTITY_KINDS[ent.kind];
+        if (meta?.hasHitbox && sHitW > 0 && sHitH > 0) {
             const hw = sHitW * viewScale;
             const hh = sHitH * viewScale;
             const hx = centerX + sHitX * viewScale - hw / 2;
@@ -219,7 +200,7 @@ export class AtlasEditor {
             const last = ent.frames[ent.frames.length - 1];
             ent.frames.push(last ? { ...last, x: last.x + last.w } : { x: 0, y: 0, w: 16, h: 16 });
             this.selectedFrameIndex = ent.frames.length - 1;
-            state.floorCacheDirty = true;
+            state.textureRevision++;
             this.renderFramesList();
             this.drawAtlas();
             this.drawPreview();
@@ -311,11 +292,10 @@ export class AtlasEditor {
             if (this.toolMode === 'drag') {
                 this.canvas.style.cursor = 'grab';
             } else {
-                state.floorCacheDirty = true;
+                state.textureRevision++;
                 this.renderFramesList();
                 this.drawAtlas();
                 this.drawPreview();
-                if (this.onFramesUpdated) this.onFramesUpdated();
             }
         };
 
@@ -325,68 +305,5 @@ export class AtlasEditor {
         this.viewport.addEventListener('touchstart', onDown, { passive: false });
         this.viewport.addEventListener('touchmove', onMove, { passive: false });
         this.viewport.addEventListener('touchend', onUp);
-
-        this.fileSelect.addEventListener('change', () => {
-            state.gameConfig.atlasFile = this.fileSelect.value;
-            loadAtlasImage(state.gameConfig.atlasFile, () => {
-                this.drawAtlas();
-                this.drawPreview();
-            });
-        });
-
-        this.fileInput.addEventListener('change', e => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async () => {
-                const res = await ProjectStorage.uploadAtlas(file.name, reader.result);
-                if (res.filename) {
-                    state.atlasFilesList = res.files || state.atlasFilesList;
-                    state.gameConfig.atlasFile = res.filename;
-                    this.renderFileSelect();
-                    loadAtlasImage(res.filename, () => {
-                        this.drawAtlas();
-                        this.drawPreview();
-                    });
-                }
-            };
-            reader.readAsDataURL(file);
-            e.target.value = '';
-        });
-
-        document.getElementById('renameAtlasBtn').addEventListener('click', async () => {
-            const oldName = state.gameConfig.atlasFile;
-            if (!oldName) return alert('Сначала выберите атлас.');
-            const currentBase = oldName.replace(/\.[^/.]+$/, '');
-            const newName = prompt('Новое имя атласа:', currentBase);
-            if (!newName || newName.trim() === currentBase) return;
-
-            const res = await ProjectStorage.renameAtlas(oldName, newName.trim());
-            if (res.error) return alert(res.error);
-
-            state.atlasFilesList = res.files || [];
-            state.gameConfig.atlasFile = res.filename;
-            await ProjectStorage.writeConfig(state.gameConfig);
-            this.renderFileSelect();
-            loadAtlasImage(res.filename, () => {
-                this.drawAtlas();
-                this.drawPreview();
-            });
-        });
-
-        document.getElementById('deleteAtlasBtn').addEventListener('click', async () => {
-            const target = state.gameConfig.atlasFile;
-            if (!target || !confirm(`Удалить "${target}"?`)) return;
-
-            const res = await ProjectStorage.deleteAtlas(target);
-            state.atlasFilesList = res.files || [];
-            state.gameConfig.atlasFile = state.atlasFilesList[0] || '';
-            await ProjectStorage.writeConfig(state.gameConfig);
-            this.renderFileSelect();
-            loadAtlasImage(state.gameConfig.atlasFile, () => {
-                this.drawAtlas();
-                this.drawPreview();
-            });
-        });
     }
 }

@@ -1,7 +1,7 @@
 {
-  "atlasFile": "tiles.png",
+  "atlasFile": "",
   "fps": 10,
-  "showHitboxes": false,
+  "showHitboxes": true,
   "entities": {
     "player_run": {
       "label": "Игрок: Бег (run)",
@@ -12,10 +12,10 @@
       "hitY": 0,
       "frames": [
         {
-          "x": 8,
-          "y": 6,
-          "w": 1,
-          "h": 1
+          "x": 0,
+          "y": 77,
+          "w": 5,
+          "h": 42
         }
       ],
       "scale": 1,
@@ -237,39 +237,30 @@
     "baseSpeed": 15,
     "maxSpeed": 34,
     "speedGrowth": 0.004,
-    "scoreMultiplier": 0.05,
+    "scoreMult": 0.05,
     "jumpForce": 22,
     "gravity": 1.3,
-    "fastFallSpeed": 26,
+    "fastFall": 26,
     "slideDuration": 35,
     "laneLerp": 0.25,
-    "spawnInterval": 650,
-    "doubleObstacleChance": 0.45,
-    "bonusChance": 0.8,
-    "scoreMult": 0.05,
-    "fastFall": 26,
     "swipeThreshold": 25
   },
   "world": {
-    "laneCount": 3,
-    "laneWidth": 120,
-    "tileDepth": 120,
-    "fov": 320,
-    "horizonRatio": 0.6,
-    "camHeightRatio": 0.56,
-    "maxZ": 2000,
-    "playerZ": 180,
-    "bgColor": "#000000",
-    "fogDensity": 1,
-    "shadowAlpha": 0.55,
-    "camHeight": 0.4,
-    "camPitch": 0,
+    "fov": 68,
+    "camHeight": 190,
+    "camZOffset": 480,
+    "camPitch": 8,
     "camYaw": 0,
     "camRoll": 0,
-    "wallHeight": 600,
+    "maxZ": 2200,
+    "fogNear": 600,
+    "laneWidth": 140,
+    "tileDepth": 140,
+    "wallHeight": 420,
+    "laneCount": 3,
     "showWalls": true,
     "showCeiling": true,
-    "floorQuality": 0.45,
+    "bgColor": "#000000",
     "fogColor": "#000000"
   },
   "spawn": {

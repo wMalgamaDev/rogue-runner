@@ -1,0 +1,835 @@
+==> public/js/schema.js <==
+// public/js/schema.js
+
+export const ENTITY_KINDS = {
+    player: {
+        badge: 'ИГРОК',
+        optionLabel: null,
+        isSurface: false,
+        hasHitbox: true,
+        hasSpawnWeight: false,
+        defaultSize: { w: 80, h: 105 },
+        defaultHit: { w: 45, h: 90, x: 0, y: 0 }
+    },
+    obstacle: {
+        badge: 'ПРЕПЯТСТВИЕ',
+        optionLabel: 'Препятствие (урон)',
+        isSurface: false,
+        hasHitbox: true,
+        hasSpawnWeight: true,
+        defaultSize: { w: 90, h: 80 },
+        defaultHit: { w: 70, h: 65, x: 0, y: 0 }
+    },
+    floor: {
+        badge: 'ТАЙЛ ПОЛА',
+        optionLabel: 'Тайл пола',
+        isSurface: true,
+        hasHitbox: false,
+        hasSpawnWeight: true,
+        defaultSize: { w: 140, h: 140 },
+        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
+    },
+    wall: {
+        badge: 'ТАЙЛ СТЕНЫ',
+        optionLabel: 'Тайл стены',
+        isSurface: true,
+        hasHitbox: false,
+        hasSpawnWeight: true,
+        defaultSize: { w: 140, h: 140 },
+        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
+    },
+    ceiling: {
+        badge: 'ТАЙЛ ПОТОЛКА',
+        optionLabel: 'Тайл потолка',
+        isSurface: true,
+        hasHitbox: false,
+        hasSpawnWeight: true,
+        defaultSize: { w: 140, h: 140 },
+        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
+    },
+    coin: {
+        badge: 'БОНУС',
+        optionLabel: 'Монета / Бонус',
+        isSurface: false,
+        hasHitbox: true,
+        hasSpawnWeight: true,
+        defaultSize: { w: 50, h: 50 },
+        defaultHit: { w: 55, h: 55, x: 0, y: 25 }
+    },
+    decor: {
+        badge: 'ДЕКОР',
+        optionLabel: 'Декор (без урона)',
+        isSurface: false,
+        hasHitbox: false,
+        hasSpawnWeight: true,
+        defaultSize: { w: 80, h: 80 },
+        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
+    }
+};
+
+export const SETTINGS_SCHEMA = {
+    world: [
+        { section: 'Камера и 3D-перспектива', key: 'fov', label: 'Угол обзора (FOV °)', type: 'number', min: 20, max: 120, step: 2, default: 60 },
+        { section: 'Камера и 3D-перспектива', key: 'camHeight', label: 'Высота камеры (px)', type: 'number', min: 40, max: 800, step: 10, default: 230 },
+        { section: 'Камера и 3D-перспектива', key: 'camZOffset', label: 'Дистанция камеры от игрока', type: 'number', min: 150, max: 1400, step: 10, default: 480 },
+        { section: 'Камера и 3D-перспектива', key: 'camPitch', label: 'Наклон X (Pitch °)', type: 'number', min: -65, max: 65, step: 1, default: 14 },
+        { section: 'Камера и 3D-перспектива', key: 'camYaw', label: 'Поворот Y (Yaw °)', type: 'number', min: -65, max: 65, step: 1, default: 0 },
+        { section: 'Камера и 3D-перспектива', key: 'camRoll', label: 'Крен Z (Roll °)', type: 'number', min: -45, max: 45, step: 1, default: 0 },
+        { section: 'Геометрия коридора и цвета', key: 'maxZ', label: 'Дальность прорисовки (MAX_Z)', type: 'number', min: 500, max: 5000, step: 100, default: 2200 },
+        { section: 'Геометрия коридора и цвета', key: 'fogNear', label: 'Начало тумана (px)', type: 'number', min: 0, max: 3000, step: 50, default: 600 },
+        { section: 'Геометрия коридора и цвета', key: 'laneWidth', label: 'Ширина полосы (px)', type: 'number', min: 60, max: 300, step: 5, default: 140 },
+        { section: 'Геометрия коридора и цвета', key: 'tileDepth', label: 'Глубина тайла (px)', type: 'number', min: 40, max: 400, step: 10, default: 140 },
+        { section: 'Геометрия коридора и цвета', key: 'wallHeight', label: 'Высота коридора (px)', type: 'number', min: 80, max: 1000, step: 10, default: 280 },
+        { section: 'Геометрия коридора и цвета', key: 'laneCount', label: 'Количество полос', type: 'select', options: [{ value: 3, label: '3 полосы' }, { value: 5, label: '5 полос' }], default: 3 },
+        { section: 'Геометрия коридора и цвета', key: 'showWalls', label: 'Стены коридора', type: 'checkbox', default: true },
+        { section: 'Геометрия коридора и цвета', key: 'showCeiling', label: 'Потолок коридора', type: 'checkbox', default: true },
+        { section: 'Геометрия коридора и цвета', key: 'bgColor', label: 'Цвет фона', type: 'color', default: '#000000' },
+        { section: 'Геометрия коридора и цвета', key: 'fogColor', label: 'Цвет тумана', type: 'color', default: '#000000' }
+    ],
+    physics: [
+        { section: 'Скорость и очки', key: 'baseSpeed', label: 'Начальная скорость', type: 'number', min: 1, max: 100, step: 0.5, default: 15 },
+        { section: 'Скорость и очки', key: 'maxSpeed', label: 'Максимальная скорость', type: 'number', min: 5, max: 150, step: 1, default: 34 },
+        { section: 'Скорость и очки', key: 'speedGrowth', label: 'Прирост скорости', type: 'number', min: 0, max: 0.1, step: 0.001, default: 0.004 },
+        { section: 'Скорость и очки', key: 'scoreMult', label: 'Множитель очков', type: 'number', min: 0.01, max: 5, step: 0.01, default: 0.05 },
+        { section: 'Движение игрока', key: 'jumpForce', label: 'Сила прыжка', type: 'number', min: 5, max: 80, step: 1, default: 22 },
+        { section: 'Движение игрока', key: 'gravity', label: 'Гравитация', type: 'number', min: 0.1, max: 10, step: 0.1, default: 1.3 },
+        { section: 'Движение игрока', key: 'fastFall', label: 'Ускорение вниз (подкат)', type: 'number', min: 5, max: 80, step: 1, default: 26 },
+        { section: 'Движение игрока', key: 'slideDuration', label: 'Длительность подката (кадры)', type: 'number', min: 5, max: 120, step: 1, default: 35 },
+        { section: 'Движение игрока', key: 'laneLerp', label: 'Плавность перестроения', type: 'number', min: 0.05, max: 1, step: 0.05, default: 0.25 },
+        { section: 'Движение игрока', key: 'swipeThreshold', label: 'Порог свайпа (px)', type: 'number', min: 5, max: 100, step: 5, default: 25 }
+    ],
+    spawn: [
+        { section: 'Генерация трассы', key: 'spawnDist', label: 'Дистанция между рядами (px)', type: 'number', min: 200, max: 2000, step: 25, default: 650 },
+        { section: 'Генерация трассы', key: 'doubleObsChance', label: 'Шанс 2-х препятствий (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.45 },
+        { section: 'Генерация трассы', key: 'bonusChance', label: 'Шанс бонуса/декора (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.8 },
+        { section: 'Генерация трассы', key: 'collisionDepth', label: 'Глубина зоны коллизии (±px)', type: 'number', min: 5, max: 100, step: 5, default: 25 },
+        { section: 'Отладка и тени', key: 'shadowAlpha', label: 'Прозрачность теней (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.55 },
+        { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false }
+    ]
+};
+
+export function createEntityTemplate(kind, label, custom = true, overrides = {}) {
+    const meta = ENTITY_KINDS[kind] || ENTITY_KINDS.obstacle;
+    return {
+        label,
+        kind,
+        custom,
+        spawnWeight: meta.hasSpawnWeight ? 50 : 0,
+        scale: 1,
+        drawW: meta.defaultSize.w,
+        drawH: meta.defaultSize.h,
+        drawX: 0,
+        drawY: 0,
+        hitW: meta.defaultHit.w,
+        hitH: meta.defaultHit.h,
+        hitX: meta.defaultHit.x,
+        hitY: meta.defaultHit.y,
+        frames: [],
+        ...overrides
+    };
+}
+
+export function buildDefaultGroup(groupName) {
+    const res = {};
+    for (const item of SETTINGS_SCHEMA[groupName]) {
+        res[item.key] = item.default;
+    }
+    return res;
+}
+
+export function buildDefaultConfig() {
+    return {
+        atlasFile: '',
+        fps: 10,
+        showHitboxes: false,
+        world: buildDefaultGroup('world'),
+        physics: buildDefaultGroup('physics'),
+        spawn: buildDefaultGroup('spawn'),
+        entities: {
+            player_run: createEntityTemplate('player', 'Игрок: Бег (run)', false),
+            player_jump: createEntityTemplate('player', 'Игрок: Прыжок (jump)', false, { hitH: 85 }),
+            player_slide: createEntityTemplate('player', 'Игрок: Подкат (slide)', false, { drawW: 90, drawH: 55, hitW: 50, hitH: 45 }),
+            obstacle_block: createEntityTemplate('obstacle', 'Препятствие: Блок', false, { spawnWeight: 40, drawW: 105, drawH: 75, hitW: 85, hitH: 55 }),
+            obstacle_tall: createEntityTemplate('obstacle', 'Препятствие: Стена', false, { spawnWeight: 30, drawW: 110, drawH: 145, hitW: 85, hitH: 140 }),
+            obstacle_high: createEntityTemplate('obstacle', 'Препятствие: Балка', false, { spawnWeight: 30, drawW: 120, drawH: 75, hitW: 95, hitH: 70, hitY: 55 }),
+            coin: createEntityTemplate('coin', 'Монетка', false, { spawnWeight: 75 }),
+            floor_tile: createEntityTemplate('floor', 'Тайл пола (Базовый)', false, { spawnWeight: 100 }),
+            wall_tile: createEntityTemplate('wall', 'Тайл стены (Базовый)', false, { spawnWeight: 100 }),
+            ceiling_tile: createEntityTemplate('ceiling', 'Тайл потолка (Базовый)', false, { spawnWeight: 100 })
+        }
+    };
+}
+
+==> public/js/renderer3d.js <==
+import * as THREE from "three";
+import { state } from "./state.js";
+import { buildDefaultGroup } from "./schema.js";
+import { getAtlasFrameTexture, getFallbackSurfaceTexture, getFallbackBillboardTexture } from "./threeTextures.js";
+
+const DEG2RAD = Math.PI / 180;
+
+export class TunnelRenderer {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(60, 1, 1, 6000);
+
+        this.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.floorMesh.rotation.x = -Math.PI / 2;
+
+        this.ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.ceilMesh.rotation.x = Math.PI / 2;
+
+        this.leftWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.leftWallMesh.rotation.y = Math.PI / 2;
+
+        this.rightWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.rightWallMesh.rotation.y = -Math.PI / 2;
+
+        this.scene.add(this.floorMesh, this.ceilMesh, this.leftWallMesh, this.rightWallMesh);
+
+        this.billboardGroup = new THREE.Group();
+        this.scene.add(this.billboardGroup);
+        this.debugGroup = new THREE.Group();
+        this.scene.add(this.debugGroup);
+
+        this.spritePool = [];
+        this.shadowPool = [];
+        this.hitboxPool = [];
+
+        this.shadowGeo = new THREE.CircleGeometry(1, 16);
+        this.shadowGeo.rotateX(-Math.PI / 2);
+        this.planeGeo = new THREE.PlaneGeometry(1, 1);
+        this.boxEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+    }
+
+    resize(width, height) {
+        if (width <= 0 || height <= 0) return;
+        this.renderer.setSize(width, height, false);
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+    }
+
+    pickSurfaceTexture(kind, animTime) {
+        const cfg = state.gameConfig;
+        if (!cfg) return getFallbackSurfaceTexture(kind);
+        const candidates = Object.values(cfg.entities)
+            .filter(e => e.kind === kind && (e.spawnWeight || 0) > 0 && e.frames?.length > 0);
+        if (candidates.length === 0) return getFallbackSurfaceTexture(kind);
+        candidates.sort((a, b) => (b.spawnWeight || 0) - (a.spawnWeight || 0));
+        const chosen = candidates[0];
+        const fr = chosen.frames[Math.floor(animTime * cfg.fps) % chosen.frames.length];
+        return getAtlasFrameTexture(fr, true) || getFallbackSurfaceTexture(kind);
+    }
+
+    updateCorridor(wCfg, worldDistance, animTime) {
+        const lanes = wCfg.laneCount || 3;
+        const roadW = wCfg.laneWidth * lanes;
+        const wallH = Math.max(60, wCfg.wallHeight || 280);
+        const depth = (wCfg.maxZ || 2200) + 600;
+        const tileD = Math.max(20, wCfg.tileDepth || 140);
+        const tileW = Math.max(20, wCfg.laneWidth || 140);
+        // Коридор тянется от +400 (позади камеры) до -maxZ (вглубь экрана)
+        const centerZ = 400 - depth / 2;
+
+        const bgCol = new THREE.Color(wCfg.bgColor || "#000000");
+        const fogCol = new THREE.Color(wCfg.fogColor || "#000000");
+        this.scene.background = bgCol;
+        if (!this.scene.fog) {
+            this.scene.fog = new THREE.Fog(fogCol, wCfg.fogNear || 600, wCfg.maxZ || 2200);
+        } else {
+            this.scene.fog.color.copy(fogCol);
+            this.scene.fog.near = wCfg.fogNear ?? 600;
+            this.scene.fog.far = wCfg.maxZ || 2200;
+        }
+
+        const repeatZ = depth / tileD;
+        const scrollV = (worldDistance % tileD) / tileD;
+
+        // Пол (y = 0)
+        const floorTex = this.pickSurfaceTexture("floor", animTime).clone();
+        floorTex.repeat.set(lanes, repeatZ);
+        floorTex.offset.set(0, scrollV);
+        floorTex.needsUpdate = true;
+        if (this.floorMesh.material.map) this.floorMesh.material.map.dispose();
+        this.floorMesh.material.map = floorTex;
+        this.floorMesh.material.needsUpdate = true;
+        this.floorMesh.scale.set(roadW, depth, 1);
+        this.floorMesh.position.set(0, 0, centerZ);
+
+        // Потолок (y = wallH)
+        this.ceilMesh.visible = wCfg.showCeiling !== false;
+        if (this.ceilMesh.visible) {
+            const ceilTex = this.pickSurfaceTexture("ceiling", animTime).clone();
+            ceilTex.repeat.set(lanes, repeatZ);
+            ceilTex.offset.set(0, -scrollV);
+            ceilTex.needsUpdate = true;
+            if (this.ceilMesh.material.map) this.ceilMesh.material.map.dispose();
+            this.ceilMesh.material.map = ceilTex;
+            this.ceilMesh.material.needsUpdate = true;
+            this.ceilMesh.scale.set(roadW, depth, 1);
+            this.ceilMesh.position.set(0, wallH, centerZ);
+        }
+
+        // Стены (x = -roadW/2 левая, x = +roadW/2 правая)
+        const showWalls = wCfg.showWalls !== false;
+        this.leftWallMesh.visible = showWalls;
+        this.rightWallMesh.visible = showWalls;
+        if (showWalls) {
+            const baseWallTex = this.pickSurfaceTexture("wall", animTime);
+            const repeatY = wallH / tileW;
+
+            // Левая стена: клонируем текстуру, чтобы задать свой offset (+scrollV)
+            const leftTex = baseWallTex.clone();
+            leftTex.repeat.set(repeatZ, repeatY);
+            leftTex.offset.set(scrollV, 0);
+            leftTex.needsUpdate = true;
+            if (this.leftWallMesh.material.map) this.leftWallMesh.material.map.dispose();
+            this.leftWallMesh.material.map = leftTex;
+            this.leftWallMesh.material.needsUpdate = true;
+            this.leftWallMesh.scale.set(depth, wallH, 1);
+            this.leftWallMesh.position.set(-roadW / 2, wallH / 2, centerZ);
+
+            // Правая стена: свой offset (-scrollV), чтобы обе стены ехали на игрока
+            const rightTex = baseWallTex.clone();
+            rightTex.repeat.set(repeatZ, repeatY);
+            rightTex.offset.set(-scrollV, 0);
+            rightTex.needsUpdate = true;
+            if (this.rightWallMesh.material.map) this.rightWallMesh.material.map.dispose();
+            this.rightWallMesh.material.map = rightTex;
+            this.rightWallMesh.material.needsUpdate = true;
+            this.rightWallMesh.scale.set(depth, wallH, 1);
+            this.rightWallMesh.position.set(roadW / 2, wallH / 2, centerZ);
+        }
+    }
+
+    updateCamera(wCfg, playerDistZ = 180) {
+        this.camera.fov = wCfg.fov || 60;
+        this.camera.far = (wCfg.maxZ || 2200) + 800;
+        this.camera.updateProjectionMatrix();
+
+        const pitch = (wCfg.camPitch ?? 12) * DEG2RAD;
+        const yaw = (wCfg.camYaw ?? 0) * DEG2RAD;
+        const roll = (wCfg.camRoll ?? 0) * DEG2RAD;
+
+        const arm = Math.max(150, wCfg.camZOffset || 480);
+        const baseY = wCfg.camHeight < 10 ? 230 : (wCfg.camHeight || 230);
+
+        // В Three.js взгляд вдаль — это -Z, поэтому игрок на -playerDistZ
+        const player3dZ = -playerDistZ;
+        const targetX = 0;
+        const targetY = 55;
+        const targetZ = player3dZ - 35;
+
+        // Камера позади игрока (+Z от цели) и выше
+        const px = targetX + Math.sin(yaw) * Math.cos(pitch) * arm;
+        const py = Math.max(25, baseY + Math.sin(pitch) * arm * 0.7);
+        const pz = targetZ + Math.cos(yaw) * Math.cos(pitch) * arm;
+
+        this.camera.position.set(px, py, pz);
+        this.camera.up.set(Math.sin(roll), Math.cos(roll), 0);
+        this.camera.lookAt(targetX, targetY, targetZ);
+    }
+
+    acquireSprite(idx) {
+        if (!this.spritePool[idx]) {
+            const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
+            const mesh = new THREE.Mesh(this.planeGeo, mat);
+            this.billboardGroup.add(mesh);
+            this.spritePool[idx] = mesh;
+        }
+        this.spritePool[idx].visible = true;
+        return this.spritePool[idx];
+    }
+
+    acquireShadow(idx) {
+        if (!this.shadowPool[idx]) {
+            const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false });
+            const mesh = new THREE.Mesh(this.shadowGeo, mat);
+            this.billboardGroup.add(mesh);
+            this.shadowPool[idx] = mesh;
+        }
+        this.shadowPool[idx].visible = true;
+        return this.shadowPool[idx];
+    }
+
+    acquireHitbox(idx) {
+        if (!this.hitboxPool[idx]) {
+            const mat = new THREE.LineBasicMaterial({ color: 0xff3b3b });
+            const line = new THREE.LineSegments(this.boxEdgesGeo, mat);
+            this.billboardGroup.add(line);
+            this.hitboxPool[idx] = line;
+        }
+        this.hitboxPool[idx].visible = true;
+        return this.hitboxPool[idx];
+    }
+
+    renderScene({ items, worldDistance, animTime, playerZ = 180, collisionZoneZ = null }) {
+        const cfg = state.gameConfig;
+        if (!cfg) return;
+        const wCfg = cfg.world || buildDefaultGroup("world");
+        const sCfg = cfg.spawn || buildDefaultGroup("spawn");
+
+        this.updateCorridor(wCfg, worldDistance, animTime);
+        this.updateCamera(wCfg, playerZ);
+
+        this.spritePool.forEach(m => { m.visible = false; });
+        this.shadowPool.forEach(m => { m.visible = false; });
+        this.hitboxPool.forEach(m => { m.visible = false; });
+        this.debugGroup.clear();
+
+        if (collisionZoneZ !== null) {
+            const roadW = wCfg.laneWidth * (wCfg.laneCount || 3);
+            const zoneGeo = new THREE.PlaneGeometry(roadW, collisionZoneZ * 2);
+            zoneGeo.rotateX(-Math.PI / 2);
+            const zoneMat = new THREE.MeshBasicMaterial({ color: 0xffdc50, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+            const zoneMesh = new THREE.Mesh(zoneGeo, zoneMat);
+            zoneMesh.position.set(0, 1, -playerZ);
+            this.debugGroup.add(zoneMesh);
+        }
+
+        let spIdx = 0, shIdx = 0, hbIdx = 0;
+        const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666" };
+
+        for (const item of items) {
+            const ent = cfg.entities[item.entityKey];
+            if (!ent) continue;
+
+            const sc = ent.scale || 1;
+            const dw = ent.drawW * sc;
+            const dh = ent.drawH * sc;
+            const wx = item.x;
+            const wy = item.y || 0;
+            // Глубина вдаль по -Z
+            const wz = -item.z;
+
+            if (item.hasShadow && (sCfg.shadowAlpha || 0) > 0) {
+                const sh = this.acquireShadow(shIdx++);
+                const r = item.shadowRadius || 32;
+                sh.scale.set(r, 1, r * 0.45);
+                sh.position.set(wx, 0.5, wz);
+                sh.material.opacity = sCfg.shadowAlpha;
+            }
+
+            const sp = this.acquireSprite(spIdx++);
+            let tex = null;
+            if (state.atlasLoaded && ent.frames?.length > 0) {
+                const fr = ent.frames[Math.floor(animTime * cfg.fps) % ent.frames.length];
+                tex = getAtlasFrameTexture(fr, false);
+            }
+            if (!tex) {
+                tex = getFallbackBillboardTexture(kindColors[ent.kind] || "#888888", ent.label || ent.kind);
+            }
+
+            sp.material.map = tex;
+            sp.material.needsUpdate = true;
+            sp.scale.set(dw, dh, 1);
+            sp.position.set(
+                wx + (ent.drawX || 0) * sc,
+                wy + (ent.drawY || 0) * sc + dh / 2,
+                wz
+            );
+            sp.quaternion.copy(this.camera.quaternion);
+
+            if (cfg.showHitboxes && ent.hitW > 0 && ent.hitH > 0) {
+                const hb = this.acquireHitbox(hbIdx++);
+                const hw = ent.hitW * sc;
+                const hh = ent.hitH * sc;
+                const hd = Math.max(10, (sCfg.collisionDepth || 25) * 2);
+                hb.scale.set(hw, hh, hd);
+                hb.position.set(
+                    wx + (ent.hitX || 0) * sc,
+                    wy + (ent.hitY || 0) * sc + hh / 2,
+                    wz
+                );
+            }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+    }
+}
+
+==> public/js/threeTextures.js <==
+import * as THREE from "three";
+import { state } from "./state.js";
+
+const frameTextureCache = new Map();
+const fallbackTextureCache = new Map();
+let cachedRevision = -1;
+
+function configurePixelTexture(tex, repeat = false) {
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (repeat) {
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+    }
+    tex.needsUpdate = true;
+    return tex;
+}
+
+export function getAtlasFrameTexture(fr, repeat = false) {
+    if (!state.atlasLoaded || !state.atlasImage || !fr || fr.w <= 0 || fr.h <= 0) {
+        return null;
+    }
+
+    if (cachedRevision !== state.textureRevision) {
+        for (const tex of frameTextureCache.values()) tex.dispose();
+        frameTextureCache.clear();
+        cachedRevision = state.textureRevision;
+    }
+
+    const cacheKey = `${fr.x}_${fr.y}_${fr.w}_${fr.h}_${repeat ? 1 : 0}`;
+    if (frameTextureCache.has(cacheKey)) {
+        return frameTextureCache.get(cacheKey);
+    }
+
+    const c = document.createElement("canvas");
+    // Для repeat-текстур коридора приводим размер к степени двойки (64x64), чтобы WebGL не ломал тайлинг
+    c.width = repeat ? 64 : fr.w;
+    c.height = repeat ? 64 : fr.h;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(state.atlasImage, fr.x, fr.y, fr.w, fr.h, 0, 0, c.width, c.height);
+
+    const tex = configurePixelTexture(new THREE.CanvasTexture(c), repeat);
+    frameTextureCache.set(cacheKey, tex);
+    return tex;
+}
+
+export function getFallbackSurfaceTexture(kind) {
+    if (fallbackTextureCache.has(kind)) return fallbackTextureCache.get(kind);
+
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+
+    const palettes = {
+        floor: ["#262626", "#171717"],
+        wall: ["#1f1f1f", "#121212"],
+        ceiling: ["#181818", "#0e0e0e"]
+    };
+    const [c1, c2] = palettes[kind] || ["#222222", "#141414"];
+
+    ctx.fillStyle = c1;
+    ctx.fillRect(0, 0, 32, 32);
+    ctx.fillRect(32, 32, 32, 32);
+    ctx.fillStyle = c2;
+    ctx.fillRect(32, 0, 32, 32);
+    ctx.fillRect(0, 32, 32, 32);
+
+    const tex = configurePixelTexture(new THREE.CanvasTexture(c), true);
+    fallbackTextureCache.set(kind, tex);
+    return tex;
+}
+
+export function getFallbackBillboardTexture(colorHex, label) {
+    const key = `${colorHex}_${label}`;
+    if (fallbackTextureCache.has(key)) return fallbackTextureCache.get(key);
+
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.strokeStyle = "#a3a3a3";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 60, 60);
+
+    if (label) {
+        ctx.fillStyle = "#000000";
+        ctx.font = "bold 14px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label.slice(0, 5), 32, 32);
+    }
+
+    const tex = configurePixelTexture(new THREE.CanvasTexture(c), false);
+    fallbackTextureCache.set(key, tex);
+    return tex;
+}
+
+==> data/config.json <==
+{
+  "atlasFile": "tiles.png",
+  "fps": 10,
+  "showHitboxes": false,
+  "entities": {
+    "player_run": {
+      "label": "Игрок: Бег (run)",
+      "drawW": 80,
+      "drawH": 105,
+      "hitW": 45,
+      "hitH": 90,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 77,
+          "w": 5,
+          "h": 42
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "player",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "player_jump": {
+      "label": "Игрок: Прыжок (jump)",
+      "drawW": 80,
+      "drawH": 105,
+      "hitW": 45,
+      "hitH": 85,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "player",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "player_slide": {
+      "label": "Игрок: Подкат (slide)",
+      "drawW": 90,
+      "drawH": 55,
+      "hitW": 50,
+      "hitH": 45,
+      "hitY": 0,
+      "frames": [],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "player",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "obstacle_block": {
+      "label": "Препятствие: Блок (прыжок)",
+      "drawW": 120,
+      "drawH": 120,
+      "hitW": 120,
+      "hitH": 90,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 16,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "obstacle",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "obstacle_tall": {
+      "label": "Препятствие: Стена (обойти)",
+      "drawW": 120,
+      "drawH": 360,
+      "hitW": 120,
+      "hitH": 360,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 9,
+          "w": 8,
+          "h": 24
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 5,
+      "kind": "obstacle",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "obstacle_high": {
+      "label": "Препятствие: Балка (подкат)",
+      "drawW": 120,
+      "drawH": 120,
+      "hitW": 120,
+      "hitH": 60,
+      "hitY": 60,
+      "frames": [
+        {
+          "x": 8,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "obstacle",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "coin": {
+      "label": "Монетка",
+      "drawW": 50,
+      "drawH": 50,
+      "hitW": 55,
+      "hitH": 55,
+      "hitY": 25,
+      "frames": [],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "coin",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "floor_tile": {
+      "label": "Тайл пола (3D дорога)",
+      "drawW": 140,
+      "drawH": 140,
+      "hitW": 0,
+      "hitH": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 100,
+      "kind": "floor",
+      "custom": false,
+      "atlasFile": "",
+      "fps": 10
+    },
+    "wall_tile": {
+      "label": "Тайл стены (Базовый)",
+      "kind": "wall",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "atlasFile": "",
+      "fps": 10
+    },
+    "ceiling_tile": {
+      "label": "Тайл потолка (Базовый)",
+      "kind": "ceiling",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "atlasFile": "",
+      "fps": 10
+    }
+  },
+  "physics": {
+    "baseSpeed": 15,
+    "maxSpeed": 34,
+    "speedGrowth": 0.004,
+    "scoreMult": 0.05,
+    "jumpForce": 22,
+    "gravity": 1.3,
+    "fastFall": 26,
+    "slideDuration": 35,
+    "laneLerp": 0.25,
+    "swipeThreshold": 25
+  },
+  "world": {
+    "fov": 60,
+    "camHeight": 230,
+    "camZOffset": 480,
+    "camPitch": 14,
+    "camYaw": 0,
+    "camRoll": 0,
+    "maxZ": 2200,
+    "fogNear": 600,
+    "laneWidth": 140,
+    "tileDepth": 140,
+    "wallHeight": 280,
+    "laneCount": 3,
+    "showWalls": true,
+    "showCeiling": true,
+    "bgColor": "#000000",
+    "fogColor": "#000000"
+  },
+  "spawn": {
+    "spawnDist": 650,
+    "doubleObsChance": 0.45,
+    "bonusChance": 0.8,
+    "collisionDepth": 25,
+    "shadowAlpha": 0.55,
+    "godMode": false
+  }
+}

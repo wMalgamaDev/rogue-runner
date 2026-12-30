@@ -1,15 +1,16 @@
-import { state, DEFAULT_WORLD, DEFAULT_PHYSICS, DEFAULT_SPAWN } from './state.js';
+import { state } from './state.js';
+import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
 import { ProjectStorage } from './storage.js';
-import { draw3DPerspectiveFloor, drawConfiguredBillboard, projectInViewport as project } from './renderer3d.js';
+import { TunnelRenderer } from './renderer3d.js';
 
-
-let canvas, ctx;
+let mainRenderer = null;
 let scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn;
 let lastTimestamp = 0;
 
 export function initGameEngine(elements) {
-    ({ canvas, scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn } = elements);
-    ctx = canvas.getContext('2d');
+    ({ scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn } = elements);
+    mainRenderer = new TunnelRenderer(elements.canvas);
+    resizeGameCanvas();
 
     setupControls();
     startBtn.addEventListener('click', () => {
@@ -18,8 +19,14 @@ export function initGameEngine(elements) {
     });
 }
 
+export function resizeGameCanvas() {
+    if (!mainRenderer) return;
+    mainRenderer.resize(state.width, state.height);
+}
+
 export function startGame() {
-    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+    if (!state.gameConfig) return;
+    const phys = state.gameConfig.physics || buildDefaultGroup('physics');
 
     state.isPlaying = true;
     state.score = 0;
@@ -59,7 +66,7 @@ async function gameOver() {
 }
 
 function getAvailableLanes() {
-    const count = (state.gameConfig?.world || DEFAULT_WORLD).laneCount || 3;
+    const count = (state.gameConfig?.world || buildDefaultGroup('world')).laneCount || 3;
     return count === 5 ? [-2, -1, 0, 1, 2] : [-1, 0, 1];
 }
 
@@ -77,30 +84,34 @@ function pickWeightedEntity(entries) {
 }
 
 function spawnRow() {
-    const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
-    const sCfg = state.gameConfig?.spawn || DEFAULT_SPAWN;
+    const wCfg = state.gameConfig.world;
+    const sCfg = state.gameConfig.spawn;
 
     const lanes = getAvailableLanes().sort(() => Math.random() - 0.5);
     const allEntities = Object.entries(state.gameConfig.entities);
 
+    // Используем метаданные из ENTITY_KINDS вместо захардкоженных списков
     const obstacles = allEntities.filter(([, e]) => e.kind === 'obstacle');
-    const bonusesAndDecor = allEntities.filter(([, e]) => e.kind === 'coin' || e.kind === 'decor');
+    const laneExtras = allEntities.filter(([, e]) => {
+        const meta = ENTITY_KINDS[e.kind];
+        return meta && !meta.isSurface && e.kind !== 'player' && e.kind !== 'obstacle';
+    });
 
     const maxObs = Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
     for (let i = 0; i < maxObs; i++) {
         const picked = pickWeightedEntity(obstacles);
         if (picked) {
-            state.objects.push({ kind: 'obstacle', entityKey: picked.key, lane: lanes[i], z: wCfg.maxZ });
+            state.objects.push({ kind: picked.ent.kind, entityKey: picked.key, lane: lanes[i], z: wCfg.maxZ });
         }
     }
 
     const freeLane = lanes[maxObs];
-    if (freeLane !== undefined && bonusesAndDecor.length > 0) {
-        const pickedBonus = pickWeightedEntity(bonusesAndDecor);
-        if (pickedBonus && Math.random() < sCfg.bonusChance) {
+    if (freeLane !== undefined && laneExtras.length > 0) {
+        const pickedExtra = pickWeightedEntity(laneExtras);
+        if (pickedExtra && Math.random() < sCfg.bonusChance) {
             state.objects.push({
-                kind: pickedBonus.ent.kind,
-                entityKey: pickedBonus.key,
+                kind: pickedExtra.ent.kind,
+                entityKey: pickedExtra.key,
                 lane: freeLane,
                 z: wCfg.maxZ
             });
@@ -118,8 +129,8 @@ function setupControls() {
 
     window.addEventListener('touchend', e => {
         if (!state.isPlaying) return;
-        const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
-        const maxLane = Math.floor(((state.gameConfig?.world || DEFAULT_WORLD).laneCount || 3) / 2);
+        const phys = state.gameConfig.physics;
+        const maxLane = Math.floor((state.gameConfig.world.laneCount || 3) / 2);
 
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
@@ -136,7 +147,7 @@ function setupControls() {
 
     window.addEventListener('keydown', e => {
         if (!state.isPlaying) return;
-        const maxLane = Math.floor(((state.gameConfig?.world || DEFAULT_WORLD).laneCount || 3) / 2);
+        const maxLane = Math.floor((state.gameConfig.world.laneCount || 3) / 2);
         if (e.key === 'ArrowLeft' && state.player.lane > -maxLane) state.player.lane--;
         if (e.key === 'ArrowRight' && state.player.lane < maxLane) state.player.lane++;
         if (e.key === 'ArrowUp' || e.key === ' ') jump();
@@ -145,7 +156,7 @@ function setupControls() {
 }
 
 function jump() {
-    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+    const phys = state.gameConfig.physics;
     if (!state.player.isJumping) {
         state.player.vy = phys.jumpForce;
         state.player.isJumping = true;
@@ -154,7 +165,7 @@ function jump() {
 }
 
 function slide() {
-    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
+    const phys = state.gameConfig.physics;
     if (state.player.isJumping) state.player.vy = -phys.fastFall;
     state.player.slideTimer = phys.slideDuration;
 }
@@ -166,7 +177,9 @@ function getPlayerStateKey() {
 }
 
 function checkCollision(pX, pY, pEnt, oX, oEnt) {
-    if (!pEnt || !oEnt || oEnt.hitW <= 0 || oEnt.hitH <= 0) return false;
+    const meta = ENTITY_KINDS[oEnt?.kind];
+    if (!pEnt || !oEnt || !meta?.hasHitbox || oEnt.hitW <= 0 || oEnt.hitH <= 0) return false;
+
     const pScale = pEnt.scale || 1;
     const oScale = oEnt.scale || 1;
 
@@ -193,9 +206,9 @@ function loop(timestamp) {
     state.animTime += dt;
 
     const { player } = state;
-    const wCfg = state.gameConfig?.world || DEFAULT_WORLD;
-    const phys = state.gameConfig?.physics || DEFAULT_PHYSICS;
-    const sCfg = state.gameConfig?.spawn || DEFAULT_SPAWN;
+    const wCfg = state.gameConfig.world;
+    const phys = state.gameConfig.physics;
+    const sCfg = state.gameConfig.spawn;
 
     state.score += state.speed * phys.scoreMult;
     state.worldDistance += state.speed;
@@ -235,7 +248,7 @@ function loop(timestamp) {
             const objEnt = state.gameConfig.entities[obj.entityKey];
             const objX = obj.lane * wCfg.laneWidth;
 
-            if (objEnt && obj.kind !== 'decor' && checkCollision(player.x, player.y, playerEnt, objX, objEnt)) {
+            if (objEnt && checkCollision(player.x, player.y, playerEnt, objX, objEnt)) {
                 if (obj.kind === 'coin') {
                     state.sessionCoins++;
                     state.objects.splice(i, 1);
@@ -248,44 +261,32 @@ function loop(timestamp) {
         if (obj.z < -100) state.objects.splice(i, 1);
     }
 
-    ctx.clearRect(0, 0, state.width, state.height);
-    draw3DPerspectiveFloor(ctx);
+    // Формируем список всех 3D-биллбордов для рендера в Three.js
+    const renderItems = [
+        {
+            entityKey: playerStateKey,
+            x: player.x,
+            y: player.y,
+            z: player.z,
+            hasShadow: true,
+            shadowRadius: 34
+        },
+        ...state.objects.map(o => ({
+            entityKey: o.entityKey,
+            x: o.lane * wCfg.laneWidth,
+            y: 0,
+            z: o.z,
+            hasShadow: o.kind === 'coin',
+            shadowRadius: 18
+        }))
+    ];
 
-    const renderList = [
-        ...state.objects.map(o => ({ ...o, isPlayer: false })),
-        { isPlayer: true, z: player.z }
-    ].sort((a, b) => b.z - a.z);
-
-    const kindColors = {
-        obstacle: ['#a3a3a3', 'OBS'],
-        coin: ['#e5e5e5', '$'],
-        decor: ['#666666', 'DEC']
-    };
-
-    for (const item of renderList) {
-        if (item.isPlayer) {
-            if (sCfg.shadowAlpha > 0) {
-                const shadow = project(player.x, 0, player.z);
-                ctx.fillStyle = `rgba(0, 0, 0, ${sCfg.shadowAlpha})`;
-                ctx.beginPath();
-                ctx.ellipse(shadow.x, shadow.y, 36 * shadow.scale, 10 * shadow.scale, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            drawConfiguredBillboard(ctx, playerStateKey, player.x, player.y, player.z, '#d4d4d4', 'RUN');
-        } else {
-            const wx = item.lane * wCfg.laneWidth;
-            const ent = state.gameConfig.entities[item.entityKey];
-            if (item.kind === 'coin' && sCfg.shadowAlpha > 0) {
-                const shadow = project(wx, 0, item.z);
-                ctx.fillStyle = `rgba(0, 0, 0, ${sCfg.shadowAlpha * 0.7})`;
-                ctx.beginPath();
-                ctx.ellipse(shadow.x, shadow.y, 18 * shadow.scale, 6 * shadow.scale, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            const [col, lbl] = kindColors[item.kind] || ['#888888', '?'];
-            drawConfiguredBillboard(ctx, item.entityKey, wx, 0, item.z, col, ent ? ent.label.slice(0, 5) : lbl);
-        }
-    }
+    mainRenderer.renderScene({
+        items: renderItems,
+        worldDistance: state.worldDistance,
+        animTime: state.animTime,
+        playerZ: player.z
+    });
 
     requestAnimationFrame(loop);
 }
