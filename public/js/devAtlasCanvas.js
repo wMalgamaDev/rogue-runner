@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
+import { ENTITY_KINDS, buildDefaultGroup, getWorldPpu } from './schema.js';
 
 export class AtlasCanvasEditor {
     constructor(getCurrentEntity) {
@@ -140,16 +140,17 @@ export class AtlasCanvasEditor {
         prCtx.clearRect(0, 0, cw, ch);
 
         const laneW = (state.gameConfig?.world || buildDefaultGroup('world')).laneWidth;
+        const ppu = getWorldPpu(state.gameConfig);
         const sc = ent.scale || 1;
         const sDrawW = ent.drawW * sc;
         const sDrawH = ent.drawH * sc;
-        const sDrawX = (ent.drawX || 0) * sc;
-        const sDrawY = (ent.drawY || 0) * sc;
+        const sDrawX = (ent.drawX || 0) * ppu * sc;
+        const sDrawY = (ent.drawY || 0) * ppu * sc;
 
         const sHitW = ent.hitW * sc;
         const sHitH = ent.hitH * sc;
-        const sHitX = (ent.hitX || 0) * sc;
-        const sHitY = (ent.hitY || 0) * sc;
+        const sHitX = (ent.hitX || 0) * ppu * sc;
+        const sHitY = (ent.hitY || 0) * ppu * sc;
         const maxExtent = Math.max(laneW + 10, sDrawH + Math.abs(sDrawY), sHitH + Math.abs(sHitY), sDrawW, sHitW);
         const viewScale = Math.min(0.85, (ch - 36) / maxExtent);
         const floorY = ch - 22;

@@ -7,7 +7,7 @@ export const ENTITY_KINDS = {
         isSurface: false,
         hasHitbox: true,
         hasSpawnWeight: false,
-        defaultSize: { w: 80, h: 105 },
+        defaultSize: { w: 140, h: 140 },
         defaultHit: { w: 45, h: 90, x: 0, y: 0 }
     },
     obstacle: {
@@ -16,7 +16,7 @@ export const ENTITY_KINDS = {
         isSurface: false,
         hasHitbox: true,
         hasSpawnWeight: true,
-        defaultSize: { w: 90, h: 80 },
+        defaultSize: { w: 140, h: 140 },
         defaultHit: { w: 70, h: 65, x: 0, y: 0 }
     },
     floor: {
@@ -52,7 +52,7 @@ export const ENTITY_KINDS = {
         isSurface: false,
         hasHitbox: true,
         hasSpawnWeight: true,
-        defaultSize: { w: 50, h: 50 },
+        defaultSize: { w: 70, h: 70 },
         defaultHit: { w: 55, h: 55, x: 0, y: 25 }
     },
     decor: {
@@ -61,7 +61,7 @@ export const ENTITY_KINDS = {
         isSurface: false,
         hasHitbox: false,
         hasSpawnWeight: true,
-        defaultSize: { w: 80, h: 80 },
+        defaultSize: { w: 140, h: 140 },
         defaultHit: { w: 0, h: 0, x: 0, y: 0 }
     },
     enemy: {
@@ -70,7 +70,7 @@ export const ENTITY_KINDS = {
         isSurface: false,
         hasHitbox: true,
         hasSpawnWeight: true,
-        defaultSize: { w: 140, h: 170 },
+        defaultSize: { w: 140, h: 140 },
         defaultHit: { w: 110, h: 150, x: 0, y: 0 }
     },
     projectile: {
@@ -79,7 +79,7 @@ export const ENTITY_KINDS = {
         isSurface: false,
         hasHitbox: true,
         hasSpawnWeight: true,
-        defaultSize: { w: 75, h: 75 },
+        defaultSize: { w: 70, h: 70 },
         defaultHit: { w: 65, h: 60, x: 0, y: 0 }
     }
 };
@@ -93,8 +93,11 @@ export const SETTINGS_SCHEMA = {
         { section: 'Камера и 3D-перспектива', key: 'camPitch', label: 'Наклон X (Pitch °)', type: 'number', min: -180, max: 180, step: 1, default: 8 },
         { section: 'Камера и 3D-перспектива', key: 'camYaw', label: 'Поворот Y (Yaw °)', type: 'number', min: -180, max: 180, step: 1, default: 0 },
         { section: 'Камера и 3D-перспектива', key: 'camRoll', label: 'Крен Z (Roll °)', type: 'number', min: -180, max: 180, step: 1, default: 0 },
+        { section: 'Камера и 3D-перспектива', key: 'camOffsetX', label: 'Смещение экрана X (%)', type: 'number', min: -100, max: 100, step: 1, default: 0 },
+        { section: 'Камера и 3D-перспектива', key: 'camOffsetY', label: 'Смещение экрана Y (%)', type: 'number', min: -100, max: 100, step: 1, default: 0 },
         { section: 'Геометрия коридора и цвета', key: 'maxZ', label: 'Дальность прорисовки (MAX_Z)', type: 'number', min: 500, max: 5000, step: 100, default: 2200 },
         { section: 'Геометрия коридора и цвета', key: 'fogNear', label: 'Начало тумана (px)', type: 'number', min: 0, max: 3000, step: 50, default: 600 },
+        { section: 'Геометрия коридора и цвета', key: 'fogFar', label: 'Конец тумана / тьма (px)', type: 'number', min: 100, max: 5000, step: 50, default: 2100 },
         { section: 'Геометрия коридора и цвета', key: 'laneWidth', label: 'Ширина полосы (px)', type: 'number', min: 60, max: 300, step: 5, default: 140 },
         { section: 'Геометрия коридора и цвета', key: 'tileDepth', label: 'Глубина тайла (px)', type: 'number', min: 40, max: 400, step: 10, default: 140 },
         { section: 'Геометрия коридора и цвета', key: 'wallHeight', label: 'Высота коридора (px)', type: 'number', min: 80, max: 1000, step: 10, default: 420 },
@@ -122,12 +125,14 @@ export const SETTINGS_SCHEMA = {
     ],
     spawn: [
         { section: 'Генерация трассы', key: 'spawnDist', label: 'Дистанция между рядами (px)', type: 'number', min: 200, max: 2000, step: 25, default: 650 },
+        { section: 'Генерация трассы', key: 'spawnSpeedScale', label: 'Растяжение дистанции от скорости (0-2)', type: 'number', min: 0, max: 2, step: 0.1, default: 1 },
         { section: 'Генерация трассы', key: 'doubleObsChance', label: 'Шанс 2-х препятствий (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.45 },
         { section: 'Генерация трассы', key: 'bonusChance', label: 'Шанс бонуса/декора (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.8 },
         { section: 'Генерация трассы', key: 'collisionDepth', label: 'Глубина зоны коллизии (±px)', type: 'number', min: 5, max: 100, step: 5, default: 25 },
         { section: 'Отладка и тени', key: 'shadowAlpha', label: 'Прозрачность теней (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.55 },
         { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false },
-        { section: 'Отладка и тени', key: 'showFps', label: 'Показывать счётчик FPS', type: 'checkbox', default: true }
+        { section: 'Отладка и тени', key: 'showFps', label: 'Показывать счётчик FPS', type: 'checkbox', default: true },
+        { section: 'Отладка и тени', key: 'fullscreenOnStart', label: 'Запускать игру в фуллскрине', type: 'checkbox', default: true }
     ],
     combat: [
         { section: 'Встречи с врагами', key: 'encounterMinSec', label: 'Мин. время до врага (сек)', type: 'number', min: 0, max: 300, step: 0.5, default: 30 },
@@ -229,4 +234,13 @@ export function buildDefaultConfig() {
             proj_reflect: createEntityTemplate('projectile', 'Снаряд: Сфера (отразить!)', false, { spawnWeight: 45, projBehavior: 'reflect', drawW: 75, drawH: 75, hitW: 70, hitH: 70, hitY: 10 })
         }
     };
+}
+
+export function getWorldPpu(cfg) {
+    const tileW = Number(cfg?.world?.laneWidth) || 140;
+    const floorEnt = cfg?.entities
+        ? Object.values(cfg.entities).find(e => e.kind === 'floor' && e.frames?.length > 0)
+        : null;
+    const tileFrW = floorEnt?.frames?.[0]?.w || 16;
+    return tileW / Math.max(1, tileFrW);
 }

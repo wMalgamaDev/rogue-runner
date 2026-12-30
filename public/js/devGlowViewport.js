@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { state } from './state.js';
+import { getWorldPpu } from './schema.js';
 import { getAtlasFrameTexture, getFallbackBillboardTexture } from './threeTextures.js';
 
 export class GlowOrbitViewport {
@@ -109,6 +110,7 @@ export class GlowOrbitViewport {
         const ent = this.getEntity ? this.getEntity() : null;
         if (!ent || !ent.glow || !this.ensureScene()) return;
 
+        const ppu = getWorldPpu(state.gameConfig);
         const sc = ent.scale || 1;
         const dw = (ent.drawW || 64) * sc;
         const dh = (ent.drawH || 64) * sc;

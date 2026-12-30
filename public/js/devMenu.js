@@ -105,6 +105,7 @@ export function initDevMenu() {
         }
     });
     bindEntityEvents();
+    attachPixelSteppers();
     bindMiscEvents();
 }
 
@@ -375,6 +376,26 @@ function bindEntityEvents() {
         loadEntityIntoForm();
     });
 
+    document.getElementById('syncPixelScaleBtn')?.addEventListener('click', () => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        const fr = ent?.frames?.[atlasCanvas.selectedFrameIndex];
+        if (!fr) return;
+        const wCfg = state.gameConfig.world || {};
+        const tileW = Number(wCfg.laneWidth) || 140;
+        const floorEnt = Object.values(state.gameConfig.entities).find(e => e.kind === 'floor' && e.frames?.length > 0);
+        const tileFrW = floorEnt?.frames?.[0]?.w || 16;
+        const ppu = tileW / Math.max(1, tileFrW);
+
+        ent.scale = 1;
+        ent.drawW = Math.round(fr.w * ppu);
+        ent.drawH = Math.round(fr.h * ppu);
+        if (ENTITY_KINDS[ent.kind]?.hasHitbox) {
+            ent.hitW = Math.round(ent.drawW * 0.75);
+            ent.hitH = Math.round(ent.drawH * 0.85);
+        }
+        loadEntityIntoForm();
+    });
+
     document.getElementById('createEntityBtn').addEventListener('click', () => {
         const nameInput = document.getElementById('newEntityName');
         const kind = document.getElementById('newEntityKind').value;
@@ -397,19 +418,6 @@ function bindEntityEvents() {
         atlasCanvas.selectedFrameIndex = 0;
         state.textureRevision++;
         populateEntitySelect();
-    });
-
-    document.getElementById('syncSizeFromFrameBtn').addEventListener('click', () => {
-        const ent = state.gameConfig.entities[selectedEntityKey];
-        const fr = ent.frames[atlasCanvas.selectedFrameIndex];
-        if (!fr) return;
-        ent.drawW = fr.w;
-        ent.drawH = fr.h;
-        if (ENTITY_KINDS[ent.kind]?.hasHitbox) {
-            ent.hitW = Math.round(fr.w * 0.75);
-            ent.hitH = Math.round(fr.h * 0.85);
-        }
-        loadEntityIntoForm();
     });
 
     const bindings = [
@@ -602,4 +610,26 @@ function syncGlowRuleSelect(ent) {
     sel.innerHTML = opts;
     if (glowViewport.ruleIndex >= rules.length) glowViewport.ruleIndex = -1;
     sel.value = String(glowViewport.ruleIndex);
+}
+
+function attachPixelSteppers() {
+    const ids = ['entDrawX', 'entDrawY', 'entHitX', 'entHitY'];
+    for (const id of ids) {
+        const inp = document.getElementById(id);
+        if (!inp || inp.parentElement.querySelector('.px-step-bar')) continue;
+        const bar = document.createElement('div');
+        bar.className = 'px-step-bar';
+        bar.style.cssText = 'display:grid; grid-template-columns:1fr 1fr; gap:2px; margin-top:2px;';
+        bar.innerHTML = '<button type="button" class="small-btn" style="padding:2px 0; font-size:10px;">-1</button><button type="button" class="small-btn" style="padding:2px 0; font-size:10px;">+1</button>';
+        const [btnDec, btnInc] = bar.querySelectorAll('button');
+        btnDec.addEventListener('click', () => {
+            inp.value = (parseInt(inp.value, 10) || 0) - 1;
+            inp.dispatchEvent(new Event('input'));
+        });
+        btnInc.addEventListener('click', () => {
+            inp.value = (parseInt(inp.value, 10) || 0) + 1;
+            inp.dispatchEvent(new Event('input'));
+        });
+        inp.parentElement.appendChild(bar);
+    }
 }

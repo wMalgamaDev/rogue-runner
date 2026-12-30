@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
+import { ENTITY_KINDS, buildDefaultGroup, getWorldPpu } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { TunnelRenderer } from './renderer3d.js';
 import { resetCombatState, isSpawningBlockedByEnemy, updateCombat, appendCombatRenderItems } from './combat.js';
@@ -23,6 +23,11 @@ export function initGameEngine(elements) {
 
     setupControls();
     startBtn.addEventListener('click', () => {
+        if (state.gameConfig?.spawn?.fullscreenOnStart !== false && !document.fullscreenElement) {
+            const el = document.documentElement;
+            const reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
+            if (reqFs) reqFs.call(el).catch(() => {});
+        }
         lastTimestamp = 0;
         startGame();
     });
@@ -46,6 +51,7 @@ export function startGame() {
     state.worldDistance = 0;
     state.objects = [];
     lastFixedGridRow.value = -1;
+    if (lastFixedGridRow.ruleNextRows) lastFixedGridRow.ruleNextRows.clear();
     resetCombatState();
 
     state.player.lane = 0;
@@ -96,7 +102,7 @@ function pickWeightedEntity(entries) {
     return { key: lastKey, ent: lastEnt };
 }
 
-function spawnRow() {
+function spawnRow(decorOnly = false) {
     const wCfg = state.gameConfig.world;
     const sCfg = state.gameConfig.spawn;
 
@@ -110,23 +116,24 @@ function spawnRow() {
         return meta && !meta.isSurface && e.tilePlacement !== 'fixed' && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile';
     });
 
-    const maxObs = Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
+    const maxObs = decorOnly ? 0 : Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
     for (let i = 0; i < maxObs; i++) {
         const picked = pickWeightedEntity(obstacles);
         if (picked) {
-            state.objects.push({ kind: picked.ent.kind, entityKey: picked.key, lane: lanes[i], z: wCfg.maxZ });
+            state.objects.push({ kind: picked.ent.kind, entityKey: picked.key, lane: lanes[i], z: (wCfg.maxZ || 2200) + 120 });
         }
     }
 
     const freeLane = lanes[maxObs];
-    if (freeLane !== undefined && laneExtras.length > 0) {
-        const pickedExtra = pickWeightedEntity(laneExtras);
+    const extrasPool = decorOnly ? laneExtras.filter(([, e]) => e.kind === 'decor') : laneExtras;
+    if (freeLane !== undefined && extrasPool.length > 0) {
+        const pickedExtra = pickWeightedEntity(extrasPool);
         if (pickedExtra && Math.random() < sCfg.bonusChance) {
             state.objects.push({
                 kind: pickedExtra.ent.kind,
                 entityKey: pickedExtra.key,
                 lane: freeLane,
-                z: wCfg.maxZ
+                z: (wCfg.maxZ || 2200) + 120
             });
         }
     }
@@ -193,19 +200,20 @@ function checkCollision(pX, pY, pEnt, oX, oEnt, oY = 0) {
     const meta = ENTITY_KINDS[oEnt?.kind];
     if (!pEnt || !oEnt || !meta?.hasHitbox || oEnt.hitW <= 0 || oEnt.hitH <= 0) return false;
 
+    const ppu = getWorldPpu(state.gameConfig);
     const pScale = pEnt.scale || 1;
     const oScale = oEnt.scale || 1;
 
-    const pCenterX = pX + (pEnt.hitX || 0) * pScale;
+    const pCenterX = pX + (pEnt.hitX || 0) * ppu * pScale;
     const pLeft = pCenterX - (pEnt.hitW * pScale) / 2;
     const pRight = pCenterX + (pEnt.hitW * pScale) / 2;
-    const pBottom = pY + (pEnt.hitY || 0) * pScale;
+    const pBottom = pY + (pEnt.hitY || 0) * ppu * pScale;
     const pTop = pBottom + pEnt.hitH * pScale;
 
-    const oCenterX = oX + (oEnt.hitX || 0) * oScale;
+    const oCenterX = oX + (oEnt.hitX || 0) * ppu * oScale;
     const oLeft = oCenterX - (oEnt.hitW * oScale) / 2;
     const oRight = oCenterX + (oEnt.hitW * oScale) / 2;
-    const oBottom = oY + (oEnt.hitY || 0) * oScale;
+    const oBottom = oY + (oEnt.hitY || 0) * ppu * oScale;
     const oTop = oBottom + oEnt.hitH * oScale;
 
     return pLeft < oRight && pRight > oLeft && pBottom < oTop && pTop > oBottom;
@@ -285,13 +293,15 @@ function loop(timestamp) {
     if (player.slideTimer > 0) player.slideTimer = Math.max(0, player.slideTimer - step);
 
     if (!isRunnerStopped) {
-        if (!isSpawningBlockedByEnemy()) {
-            spawnFixedGridRows(lastFixedGridRow);
-        }
-        state.spawnTimer -= state.speed * step;
+        const blockedByEnemy = isSpawningBlockedByEnemy();
+        spawnFixedGridRows(lastFixedGridRow, blockedByEnemy);
+        state.spawnTimer -= runSpeed * step;
         if (state.spawnTimer <= 0) {
-            if (!isSpawningBlockedByEnemy()) spawnRow();
-            state.spawnTimer += sCfg.spawnDist;
+            spawnRow(blockedByEnemy);
+            const baseSpd = Math.max(1, Number(phys.baseSpeed) || 15);
+            const speedRatio = Math.max(1, state.speed / baseSpd);
+            const distScale = Number.isFinite(Number(sCfg.spawnSpeedScale)) ? Math.max(0, Number(sCfg.spawnSpeedScale)) : 1;
+            state.spawnTimer += sCfg.spawnDist * (1 + (speedRatio - 1) * distScale);
         }
     }
 
@@ -316,7 +326,10 @@ function loop(timestamp) {
                 }
             }
         }
-        if (obj.z < -100) state.objects.splice(i, 1);
+        const objEntForCull = state.gameConfig.entities[obj.entityKey];
+        const camBackZ = -(Math.max(0, Number(wCfg.camZOffset) || 480) - player.z + 120);
+        const glowMargin = objEntForCull?.glow ? (320 + Math.max(0.05, Number(objEntForCull.glowIntensity) || 1) * 480) : 0;
+        if (obj.z < camBackZ - glowMargin) state.objects.splice(i, 1);
     }
 
     let battleEndedGame = false;

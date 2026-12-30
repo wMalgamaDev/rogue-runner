@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { state } from "./state.js";
-import { buildDefaultGroup } from "./schema.js";
+import { buildDefaultGroup, getWorldPpu } from "./schema.js";
 import { getAtlasFrameTexture, getFallbackSurfaceTexture, getFallbackBillboardTexture } from "./threeTextures.js";
 import { getRandomizedSurfaceTexture } from "./surfaceAtlas.js";
 
@@ -23,7 +23,7 @@ export class TunnelRenderer {
         this.pointLights = [];
         for (let i = 0; i < 8; i++) {
             const pl = new THREE.PointLight(0xffe4a0, 0, 600, 0.8);
-            pl.visible = false;
+            pl.visible = true;
             this.scene.add(pl);
             this.pointLights.push(pl);
         }
@@ -54,6 +54,7 @@ export class TunnelRenderer {
         this._lastFogHex = "";
         this._lastFov = 0;
         this._lastFar = 0;
+        this._lastViewSig = "";
 
         this.spritePool = [];
         this.shadowPool = [];
@@ -112,7 +113,7 @@ export class TunnelRenderer {
             this._lastBgHex = bgHex;
         }
         if (!this.scene.fog) {
-            this.scene.fog = new THREE.Fog(fogHex, wCfg.fogNear || 600, wCfg.maxZ || 2200);
+            this.scene.fog = new THREE.Fog(fogHex, wCfg.fogNear || 600, wCfg.fogFar || wCfg.maxZ || 2100);
             this._lastFogHex = fogHex;
         } else {
             if (this._lastFogHex !== fogHex) {
@@ -120,7 +121,7 @@ export class TunnelRenderer {
                 this._lastFogHex = fogHex;
             }
             this.scene.fog.near = wCfg.fogNear ?? 600;
-            this.scene.fog.far = wCfg.maxZ || 2200;
+            this.scene.fog.far = wCfg.fogFar ?? wCfg.maxZ ?? 2100;
         }
 
         const ambLevel = Number.isFinite(Number(wCfg.ambientLight)) ? Math.max(0, Number(wCfg.ambientLight)) : 1;
@@ -134,7 +135,7 @@ export class TunnelRenderer {
         const tileProgress = worldDistance / tileD;
 
         if (!useRandom) {
-            const scrollV = tileProgress % 1;
+            const scrollV = -(tileProgress % 1);
             const floorTex = this.pickSimpleSurfaceTexture("floor", animStep);
             this.applySurfaceMaterial(this.floorMesh, floorTex, lanes, tilesAlongZ, 0, scrollV);
             this.floorMesh.scale.set(roadW, depth, 1);
@@ -257,21 +258,33 @@ export class TunnelRenderer {
 
         // В Three.js взгляд вдаль — это -Z, поэтому игрок на -playerDistZ
         const player3dZ = -playerDistZ;
-        const targetX = 0;
-        const targetZ = player3dZ - 35;
 
-        // Позиция камеры на сферической орбите вокруг цели: угол pitch и yaw не зависят от дистанции arm
-        const horizDist = Math.cos(pitch) * arm;
-        const px = targetX + Math.sin(yaw) * horizDist;
-        const pz = targetZ + Math.cos(yaw) * horizDist;
-
+        // Независимая позиция камеры: высота (py) и дистанция (arm) не меняют углы pitch/yaw
+        const px = Math.sin(yaw) * arm;
         const py = baseY;
-        // Высота точки прицеливания подстраивается под pitch и arm, сохраняя постоянный угол наклона
-        const targetY = py - Math.sin(pitch) * arm;
+        const pz = player3dZ + Math.cos(yaw) * arm;
+
+        const dirX = -Math.sin(yaw) * Math.cos(pitch);
+        const dirY = -Math.sin(pitch);
+        const dirZ = -Math.cos(yaw) * Math.cos(pitch);
 
         this.camera.position.set(px, py, pz);
         this.camera.up.set(Math.sin(roll), Math.cos(roll), 0);
-        this.camera.lookAt(targetX, targetY, targetZ);
+        this.camera.lookAt(px + dirX * 100, py + dirY * 100, pz + dirZ * 100);
+
+        const offX = Number(wCfg.camOffsetX) || 0;
+        const offY = Number(wCfg.camOffsetY) || 0;
+        const cw = this.canvas?.width || 1;
+        const ch = this.canvas?.height || 1;
+        const viewSig = `${cw}_${ch}_${offX}_${offY}`;
+        if (this._lastViewSig !== viewSig) {
+            this._lastViewSig = viewSig;
+            if (offX !== 0 || offY !== 0) {
+                this.camera.setViewOffset(cw, ch, -(offX / 100) * cw, -(offY / 100) * ch, cw, ch);
+            } else if (this.camera.view) {
+                this.camera.clearViewOffset();
+            }
+        }
     }
 
     acquireSprite(idx) {
@@ -337,6 +350,7 @@ export class TunnelRenderer {
         const cfg = state.gameConfig;
         if (!cfg) return;
         const wCfg = cfg.world || buildDefaultGroup("world");
+        const ppu = getWorldPpu(cfg);
         const sCfg = cfg.spawn || buildDefaultGroup("spawn");
 
         const targetScale = Math.max(0.25, Math.min(2, Number(wCfg.renderScale) || 0.75));
@@ -352,7 +366,7 @@ export class TunnelRenderer {
         for (let i = 0; i < this.shadowPool.length; i++) this.shadowPool[i].visible = false;
         for (let i = 0; i < this.hitboxPool.length; i++) this.hitboxPool[i].visible = false;
         for (let i = 0; i < this.hpBarPool.length; i++) this.hpBarPool[i].visible = false;
-        for (let i = 0; i < this.pointLights.length; i++) this.pointLights[i].visible = false;
+        for (let i = 0; i < this.pointLights.length; i++) this.pointLights[i].intensity = 0;
         for (let i = 0; i < this.glowMarkerPool.length; i++) this.glowMarkerPool[i].visible = false;
 
         if (collisionZoneZ !== null) {
@@ -367,7 +381,10 @@ export class TunnelRenderer {
         let spIdx = 0, shIdx = 0, hbIdx = 0, hpIdx = 0, glIdx = 0, gmIdx = 0;
         const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666", enemy: "#f87171", projectile: "#fbbf24" };
 
-        for (const item of items) {
+        const orderedItems = items.length > 1
+            ? [...items].sort((a, b) => Math.abs((a.z ?? 0) - playerZ) - Math.abs((b.z ?? 0) - playerZ))
+            : items;
+        for (const item of orderedItems) {
             const ent = cfg.entities[item.entityKey];
             if (!ent) continue;
 
@@ -420,16 +437,25 @@ export class TunnelRenderer {
                 const gy = spCy + (relX * sinA + relY * cosA);
                 const gz = wz - rawGz * sc;
 
+                const fogStart = Number(wCfg.fogNear ?? 600);
+                const fogEnd = Number(wCfg.fogFar ?? wCfg.maxZ ?? 2100);
+                const rawFade = fogEnd > fogStart
+                    ? Math.max(0, Math.min(1, (fogEnd - item.z) / (fogEnd - fogStart)))
+                    : (item.z <= fogEnd ? 1 : 0);
+                const fogFade = rawFade * rawFade;
+
                 sp.material.emissiveMap = tex;
                 sp.material.emissive.set(gCol);
-                sp.material.emissiveIntensity = Math.min(3, 0.75 + gLvl * 0.55);
+                sp.material.emissiveIntensity = Math.min(3, 0.75 + gLvl * 0.55) * fogFade;
 
-                if (glIdx < this.pointLights.length && item.z > -100 && item.z < (wCfg.maxZ || 2200)) {
+                const lightDist = 320 + gLvl * 480;
+                const minVisibleZ = -(Math.max(0, Number(wCfg.camZOffset) || 480) + lightDist);
+                const maxLightZ = fogEnd + lightDist;
+                if (glIdx < this.pointLights.length && item.z > minVisibleZ && item.z < maxLightZ && fogFade > 0.01) {
                     const pl = this.pointLights[glIdx++];
-                    pl.visible = true;
                     pl.color.set(gCol);
-                    pl.intensity = gLvl * 28;
-                    pl.distance = 320 + gLvl * 480;
+                    pl.intensity = gLvl * 28 * fogFade;
+                    pl.distance = lightDist;
                     pl.position.set(gx, gy, gz);
                 }
 
@@ -447,8 +473,8 @@ export class TunnelRenderer {
             const sy = item.flipY ? -dh : dh;
             sp.scale.set(sx, sy, 1);
             sp.position.set(
-                wx + (ent.drawX || 0) * sc,
-                wy + (ent.drawY || 0) * sc + dh / 2,
+                wx + (ent.drawX || 0) * ppu * sc,
+                wy + (ent.drawY || 0) * ppu * sc + dh / 2,
                 wz
             );
             sp.quaternion.copy(this.camera.quaternion);
@@ -465,7 +491,7 @@ export class TunnelRenderer {
                 bgMesh.scale.set(bw + 4, bh + 4, 1);
                 fillMesh.scale.set(Math.max(0.001, bw * ratio), bh, 1);
                 fillMesh.position.x = -((1 - ratio) * bw) / 2;
-                bar.position.set(wx + (ent.drawX || 0) * sc, wy + (ent.drawY || 0) * sc + dh + (item.hpBarOffsetY || 20), wz);
+                bar.position.set(wx + (ent.drawX || 0) * ppu * sc, wy + (ent.drawY || 0) * ppu * sc + dh + (item.hpBarOffsetY || 20), wz);
                 bar.quaternion.copy(this.camera.quaternion);
             }
 
@@ -476,8 +502,8 @@ export class TunnelRenderer {
                 const hd = Math.max(10, (sCfg.collisionDepth || 25) * 2);
                 hb.scale.set(hw, hh, hd);
                 hb.position.set(
-                    wx + (ent.hitX || 0) * sc,
-                    wy + (ent.hitY || 0) * sc + hh / 2,
+                    wx + (ent.hitX || 0) * ppu * sc,
+                    wy + (ent.hitY || 0) * ppu * sc + hh / 2,
                     wz
                 );
             }

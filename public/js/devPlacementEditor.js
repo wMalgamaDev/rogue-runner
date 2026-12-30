@@ -12,7 +12,8 @@ export class PlacementRulesEditor {
             if (!ent) return;
             if (!Array.isArray(ent.placementRules)) ent.placementRules = [];
             ent.placementRules.push({
-                every: 4,
+                everyMin: 4,
+                everyMax: 4,
                 offset: 0,
                 positions: '1',
                 heightTiles: 0,
@@ -55,9 +56,10 @@ export class PlacementRulesEditor {
                     <span style="font-size:11px;font-weight:bold;">Правило сетки #${idx + 1}</span>
                     <button class="small-btn danger-btn" data-act="del">✕</button>
                 </div>
-                <div class="grid-2" style="margin-bottom:4px;">
-                    <div class="field"><span>Каждые N блоков:</span><input type="number" class="pr-every" min="1" max="64" value="${rule.every ?? 4}"></div>
-                    <div class="field"><span>Сдвиг (0..N-1):</span><input type="number" class="pr-offset" min="0" max="63" value="${rule.offset ?? 0}"></div>
+                <div class="grid-4" style="grid-template-columns: repeat(3, 1fr); margin-bottom:4px;">
+                    <div class="field"><span>От N блоков:</span><input type="number" class="pr-every-min" min="1" max="64" value="${rule.everyMin ?? rule.every ?? 4}"></div>
+                    <div class="field"><span>До M блоков:</span><input type="number" class="pr-every-max" min="1" max="64" value="${rule.everyMax ?? rule.every ?? 4}"></div>
+                    <div class="field"><span>Сдвиг блока:</span><input type="number" class="pr-offset" min="0" max="63" value="${rule.offset ?? 0}"></div>
                 </div>
                 <div class="grid-2" style="margin-bottom:4px;">
                     <div class="field"><span>Позиции / полосы:</span><input type="text" class="pr-pos" value="${rule.positions ?? '1'}" placeholder="0, 2 или -1, 1"></div>
@@ -86,8 +88,12 @@ export class PlacementRulesEditor {
                 if (this.onChange) this.onChange();
             });
 
-            card.querySelector('.pr-every').addEventListener('input', (e) => {
-                rule.every = Math.max(1, parseInt(e.target.value, 10) || 1);
+            card.querySelector('.pr-every-min').addEventListener('input', (e) => {
+                rule.everyMin = Math.max(1, parseInt(e.target.value, 10) || 1);
+                if (this.onChange) this.onChange();
+            });
+            card.querySelector('.pr-every-max').addEventListener('input', (e) => {
+                rule.everyMax = Math.max(1, parseInt(e.target.value, 10) || 1);
                 if (this.onChange) this.onChange();
             });
             card.querySelector('.pr-offset').addEventListener('input', (e) => {

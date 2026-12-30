@@ -19,7 +19,7 @@ export function parseGridPositions(rawStr, laneCount) {
     return Array.from(lanes);
 }
 
-export function spawnFixedGridRows(lastRowRef) {
+export function spawnFixedGridRows(lastRowRef, blockGameplaySpawns = false) {
     const cfg = state.gameConfig;
     const wCfg = cfg.world || buildDefaultGroup('world');
     const tileD = Math.max(1, Number(wCfg.tileDepth) || 140);
@@ -27,7 +27,7 @@ export function spawnFixedGridRows(lastRowRef) {
     const laneCount = wCfg.laneCount || 3;
     const spawnZ = wCfg.maxZ || 2200;
 
-    const currentMaxRow = Math.floor((state.worldDistance + spawnZ) / tileD);
+    const currentMaxRow = Math.ceil((state.worldDistance + spawnZ) / tileD);
     if (lastRowRef.value < 0) {
         lastRowRef.value = currentMaxRow;
         return;
@@ -44,13 +44,30 @@ export function spawnFixedGridRows(lastRowRef) {
         return;
     }
 
+    if (!lastRowRef.ruleNextRows) lastRowRef.ruleNextRows = new Map();
+
     for (let row = lastRowRef.value + 1; row <= currentMaxRow; row++) {
         const rowZ = row * tileD - state.worldDistance;
         for (const [key, ent] of fixedEntities) {
-            for (const rule of ent.placementRules) {
-                const every = Math.max(1, Math.round(Number(rule.every) || 1));
-                const offset = ((Math.round(Number(rule.offset) || 0) % every) + every) % every;
-                if ((row % every) !== offset) continue;
+            if (blockGameplaySpawns && ent.kind !== 'decor') continue;
+            ent.placementRules.forEach((rule, rIdx) => {
+                const rawMin = Math.max(1, Math.round(Number(rule.everyMin ?? rule.every) || 1));
+                const rawMax = Math.max(rawMin, Math.round(Number(rule.everyMax ?? rule.every) || rawMin));
+                const offset = Math.max(0, Math.round(Number(rule.offset) || 0));
+
+                if (rawMin === rawMax) {
+                    if ((row % rawMin) !== (offset % rawMin)) return;
+                } else {
+                    const ruleId = `${key}_${rIdx}`;
+                    let targetRow = lastRowRef.ruleNextRows.get(ruleId);
+                    if (targetRow === undefined) {
+                        targetRow = row + (offset % rawMax);
+                        lastRowRef.ruleNextRows.set(ruleId, targetRow);
+                    }
+                    if (row < targetRow) return;
+                    const step = rawMin + Math.floor(Math.random() * (rawMax - rawMin + 1));
+                    lastRowRef.ruleNextRows.set(ruleId, row + step);
+                }
 
                 const lanes = parseGridPositions(rule.positions, laneCount);
                 const hTiles = Number(rule.heightTiles) || 0;
@@ -71,7 +88,7 @@ export function spawnFixedGridRows(lastRowRef) {
                         glowZ: Number.isFinite(Number(rule.glowZ)) ? Number(rule.glowZ) : undefined
                     });
                 }
-            }
+            });
         }
     }
 

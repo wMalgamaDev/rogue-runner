@@ -71,6 +71,7 @@ export function isSpawningBlockedByEnemy() {
     const safeDist = Math.max(0, Number(cCfg.safeTilesBeforeEnemy ?? 6)) * tileD;
     const pxPerSec = Math.max(1, (state.speed || 15) * 60);
     const targetDelay = typeof combat.nextDelay === 'number' ? combat.nextDelay : rollNextEncounterDelay();
+    if (combat.timer >= targetDelay) return true;
     const remainingDist = Math.max(0, targetDelay - combat.timer) * pxPerSec;
 
     return remainingDist <= safeDist;
@@ -89,11 +90,7 @@ export function startEnemyEncounter() {
     const safeDist = Math.max(0, Number(cCfg.safeTilesBeforeEnemy ?? 6)) * tileD;
     const spawnZ = wCfg.maxZ || 2200;
 
-    if (cCfg.clearObstaclesOnBattle !== false) {
-        state.objects = [];
-    } else if (safeDist > 0) {
-        state.objects = state.objects.filter(o => Math.abs(spawnZ - o.z) > safeDist);
-    }
+    // Уже созданные объекты не удаляем — они естественным образом остаются позади
 
     const maxHp = Math.max(1, Math.round(picked.item.maxHp || 3));
     state.combat.active = true;
@@ -205,9 +202,14 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
         if (typeof combat.nextDelay !== 'number') combat.nextDelay = rollNextEncounterDelay();
         combat.timer += dt;
         if (combat.timer >= combat.nextDelay) {
-            combat.timer = 0;
-            combat.nextDelay = rollNextEncounterDelay();
-            startEnemyEncounter();
+            const hasBlockingAhead = state.objects.some(o =>
+                (o.kind === 'obstacle' || o.kind === 'coin') && o.z >= player.z - 20
+            );
+            if (!hasBlockingAhead) {
+                combat.timer = 0;
+                combat.nextDelay = rollNextEncounterDelay();
+                startEnemyEncounter();
+            }
         }
         return;
     }

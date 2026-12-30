@@ -146,10 +146,10 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
                         <div class="grid-2">
                             <div class="field"><span>Масштаб (Scale):</span><input type="text" inputmode="decimal" id="entScale"></div>
                             <div class="field" style="justify-content:flex-end;">
-                                <button class="small-btn" id="syncSizeFromFrameBtn" style="height:28px;">W×H ИЗ КАДРА</button>
+                                <button class="small-btn" id="syncPixelScaleBtn" style="height:28px; width:100%;">ПОДОГНАТЬ 1:1 С ТАЙЛАМИ</button>
                             </div>
                         </div>
-                        <div style="font-size:10px; color:#a3a3a3; margin:4px 0 2px;">Отрисовка (W / H / смещение X / Y):</div>
+                        <div style="font-size:10px; color:#a3a3a3; margin:4px 0 2px;">Размер (W/H) и сдвиг (в пикселях тайла X/Y):</div>
                         <div class="grid-4">
                             <div class="field"><span>Draw W</span><input type="number" id="entDrawW"></div>
                             <div class="field"><span>Draw H</span><input type="number" id="entDrawH"></div>
@@ -251,7 +251,7 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
                     </div>
 
                     <div class="dev-section" id="hitboxSettingsBlock">
-                        <h3>Хитбокс (размер и смещение px)</h3>
+                        <h3>Хитбокс (W/H и сдвиг в пикселях тайла X/Y)</h3>
                         <div class="grid-4" style="margin-bottom:0;">
                             <div class="field"><span>Hit W</span><input type="number" id="entHitW"></div>
                             <div class="field"><span>Hit H</span><input type="number" id="entHitH"></div>

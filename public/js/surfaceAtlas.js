@@ -74,14 +74,29 @@ export function getSurfaceCandidates(kind) {
         });
 }
 
-function findFixedCandidate(candidates, col, row) {
+function findFixedCandidate(candidates, col, row, seed, salt) {
     for (const c of candidates) {
         if (c.ent.tilePlacement !== 'fixed') continue;
-        for (const r of c.rules) {
-            const every = Math.max(1, Math.round(Number(r.every) || 1));
-            const offset = ((Math.round(Number(r.offset) || 0) % every) + every) % every;
-            if ((row % every) === offset && r.posSet.has(col)) {
-                return { candidate: c, rule: r };
+        for (let i = 0; i < c.rules.length; i++) {
+            const r = c.rules[i];
+            if (!r.posSet.has(col)) continue;
+            const rawMin = Math.max(1, Math.round(Number(r.everyMin ?? r.every) || 1));
+            const rawMax = Math.max(rawMin, Math.round(Number(r.everyMax ?? r.every) || rawMin));
+            const offset = Math.max(0, Math.round(Number(r.offset) || 0));
+
+            if (rawMin === rawMax) {
+                if ((row % rawMin) === (offset % rawMin)) return { candidate: c, rule: r };
+            } else {
+                if (!r._activeRows) {
+                    r._activeRows = new Set();
+                    let cur = offset % rawMax;
+                    while (cur < SHEET_ROWS) {
+                        r._activeRows.add(cur);
+                        const roll = hashCell(col + i, cur, seed, salt + 77);
+                        cur += rawMin + Math.floor(roll * (rawMax - rawMin + 1));
+                    }
+                }
+                if (r._activeRows.has(row)) return { candidate: c, rule: r };
             }
         }
     }
@@ -163,7 +178,7 @@ let cachedCandidatesByKind = new Map();
 let cachedPeriodByKind = new Map();
 
 export function getRandomizedSurfaceTexture({ kind, cols, animStep, seed, salt = 1, transpose = false }) {
-    const sig = `${state.textureRevision}_${state.atlasLoaded ? 1 : 0}_${seed}_${cols}`;
+    const sig = `${state.textureRevision}_${state.atlasLoaded ? 1 : 0}_${seed}`;
 
     if (sig !== lastCacheKey) {
         for (const tex of textureCache.values()) tex.dispose();
@@ -201,7 +216,7 @@ export function getRandomizedSurfaceTexture({ kind, cols, animStep, seed, salt =
     for (let r = 0; r < SHEET_ROWS; r++) {
         for (let c = 0; c < pow2Cols; c++) {
             const srcCol = c % safeCols;
-            const fixedHit = findFixedCandidate(candidates, srcCol, r);
+            const fixedHit = findFixedCandidate(candidates, srcCol, r, seed, salt);
             let candidate = fixedHit ? fixedHit.candidate : null;
             let rule = fixedHit ? fixedHit.rule : null;
             let varIdx = candidate ? candidate.index : 0;
