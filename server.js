@@ -16,58 +16,82 @@ const DEFAULT_CONFIG = {
     entities: {
         player_run: {
             label: 'Игрок: Бег (run)',
+            kind: 'player',
+            custom: false,
+            spawnWeight: 0,
             scale: 1,
-            drawW: 80, drawH: 105,
-            hitW: 45, hitH: 90, hitY: 0,
+            drawW: 80, drawH: 105, drawX: 0, drawY: 0,
+            hitW: 45, hitH: 90, hitX: 0, hitY: 0,
             frames: []
         },
         player_jump: {
             label: 'Игрок: Прыжок (jump)',
+            kind: 'player',
+            custom: false,
+            spawnWeight: 0,
             scale: 1,
-            drawW: 80, drawH: 105,
-            hitW: 45, hitH: 85, hitY: 0,
+            drawW: 80, drawH: 105, drawX: 0, drawY: 0,
+            hitW: 45, hitH: 85, hitX: 0, hitY: 0,
             frames: []
         },
         player_slide: {
             label: 'Игрок: Подкат (slide)',
+            kind: 'player',
+            custom: false,
+            spawnWeight: 0,
             scale: 1,
-            drawW: 90, drawH: 55,
-            hitW: 50, hitH: 45, hitY: 0,
+            drawW: 90, drawH: 55, drawX: 0, drawY: 0,
+            hitW: 50, hitH: 45, hitX: 0, hitY: 0,
             frames: []
         },
         obstacle_block: {
-            label: 'Препятствие: Блок (прыжок)',
+            label: 'Препятствие: Блок',
+            kind: 'obstacle',
+            custom: false,
+            spawnWeight: 40,
             scale: 1,
-            drawW: 105, drawH: 75,
-            hitW: 85, hitH: 55, hitY: 0,
+            drawW: 105, drawH: 75, drawX: 0, drawY: 0,
+            hitW: 85, hitH: 55, hitX: 0, hitY: 0,
             frames: []
         },
         obstacle_tall: {
-            label: 'Препятствие: Стена (обойти)',
+            label: 'Препятствие: Стена',
+            kind: 'obstacle',
+            custom: false,
+            spawnWeight: 30,
             scale: 1,
-            drawW: 110, drawH: 145,
-            hitW: 85, hitH: 140, hitY: 0,
+            drawW: 110, drawH: 145, drawX: 0, drawY: 0,
+            hitW: 85, hitH: 140, hitX: 0, hitY: 0,
             frames: []
         },
         obstacle_high: {
-            label: 'Препятствие: Балка (подкат)',
+            label: 'Препятствие: Балка',
+            kind: 'obstacle',
+            custom: false,
+            spawnWeight: 30,
             scale: 1,
-            drawW: 120, drawH: 75,
-            hitW: 95, hitH: 70, hitY: 55,
+            drawW: 120, drawH: 75, drawX: 0, drawY: 0,
+            hitW: 95, hitH: 70, hitX: 0, hitY: 55,
             frames: []
         },
         coin: {
             label: 'Монетка',
+            kind: 'coin',
+            custom: false,
+            spawnWeight: 75,
             scale: 1,
-            drawW: 50, drawH: 50,
-            hitW: 55, hitH: 55, hitY: 25,
+            drawW: 50, drawH: 50, drawX: 0, drawY: 0,
+            hitW: 55, hitH: 55, hitX: 0, hitY: 25,
             frames: []
         },
         floor_tile: {
-            label: 'Тайл пола (3D дорога)',
+            label: 'Тайл пола (Базовый)',
+            kind: 'floor',
+            custom: false,
+            spawnWeight: 100,
             scale: 1,
-            drawW: 140, drawH: 140,
-            hitW: 0, hitH: 0, hitY: 0,
+            drawW: 140, drawH: 140, drawX: 0, drawY: 0,
+            hitW: 0, hitH: 0, hitX: 0, hitY: 0,
             frames: []
         }
     }
@@ -103,65 +127,113 @@ function readBody(req) {
     });
 }
 
+function sendJson(res, code, obj) {
+    res.writeHead(code, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(obj));
+}
+
+function listAtlases() {
+    if (!fs.existsSync(ATLAS_DIR)) return [];
+    return fs.readdirSync(ATLAS_DIR).filter(f => /\.(png|jpe?g|webp)$/i.test(f));
+}
+
 const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const urlPath = req.url.split('?')[0];
 
     try {
+        // Прогресс игрока
         if (urlPath === '/api/save') {
             if (req.method === 'GET') {
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                return res.end(fs.readFileSync(SAVE_FILE, 'utf8'));
+                return sendJson(res, 200, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
             }
             if (req.method === 'POST') {
                 const body = await readBody(req);
                 fs.writeFileSync(SAVE_FILE, JSON.stringify(JSON.parse(body), null, 2));
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                return res.end(JSON.stringify({ status: 'ok' }));
+                return sendJson(res, 200, { status: 'ok' });
             }
         }
 
+        // Конфигурация объектов
         if (urlPath === '/api/config') {
             if (req.method === 'GET') {
                 let raw = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-                if (!raw.entities) {
-                    const migrated = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-                    migrated.atlasFile = raw.atlasFile || '';
-                    migrated.fps = raw.fps || 10;
-                    raw = migrated;
-                }
-                // Добавляем поле scale если его еще нет у старых объектов
-                for (const ent of Object.values(raw.entities)) {
+                if (!raw.entities) raw = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+
+                for (const [key, ent] of Object.entries(raw.entities)) {
                     if (typeof ent.scale !== 'number') ent.scale = 1;
+                    if (typeof ent.drawX !== 'number') ent.drawX = 0;
+                    if (typeof ent.drawY !== 'number') ent.drawY = 0;
+                    if (typeof ent.hitX !== 'number') ent.hitX = 0;
+                    if (typeof ent.hitY !== 'number') ent.hitY = 0;
+                    if (typeof ent.spawnWeight !== 'number') ent.spawnWeight = key === 'floor_tile' ? 100 : 30;
+                    if (!ent.kind) {
+                        if (key.startsWith('player_')) ent.kind = 'player';
+                        else if (key === 'coin') ent.kind = 'coin';
+                        else if (key.startsWith('floor')) ent.kind = 'floor';
+                        else ent.kind = 'obstacle';
+                    }
+                    if (typeof ent.custom !== 'boolean') ent.custom = !DEFAULT_CONFIG.entities[key];
                 }
                 fs.writeFileSync(CONFIG_FILE, JSON.stringify(raw, null, 2));
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                return res.end(JSON.stringify(raw));
+                return sendJson(res, 200, raw);
             }
             if (req.method === 'POST') {
                 const body = await readBody(req);
                 fs.writeFileSync(CONFIG_FILE, JSON.stringify(JSON.parse(body), null, 2));
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                return res.end(JSON.stringify({ status: 'ok' }));
+                return sendJson(res, 200, { status: 'ok' });
             }
         }
 
+        // Список загруженных атласов
+        if (urlPath === '/api/atlases' && req.method === 'GET') {
+            return sendJson(res, 200, { files: listAtlases() });
+        }
+
+        // Загрузка атласа
         if (urlPath === '/api/upload-atlas' && req.method === 'POST') {
             const body = await readBody(req);
             const { filename, dataUrl } = JSON.parse(body);
             const matches = dataUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
-            if (!matches) {
-                res.writeHead(400);
-                return res.end(JSON.stringify({ error: 'Invalid image data' }));
-            }
+            if (!matches) return sendJson(res, 400, { error: 'Invalid image data' });
+
             const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1];
             const safeName = path.basename(filename, path.extname(filename)).replace(/[^a-zA-Z0-9_-]/g, '_') + '.' + ext;
             fs.writeFileSync(path.join(ATLAS_DIR, safeName), Buffer.from(matches[2], 'base64'));
-
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            return res.end(JSON.stringify({ status: 'ok', filename: safeName }));
+            return sendJson(res, 200, { status: 'ok', filename: safeName, files: listAtlases() });
         }
 
+        // Переименование атласа
+        if (urlPath === '/api/rename-atlas' && req.method === 'POST') {
+            const { oldName, newName } = JSON.parse(await readBody(req));
+            const safeOld = path.basename(oldName);
+            const oldExt = path.extname(safeOld);
+            const baseNew = path.basename(newName, path.extname(newName)).replace(/[^a-zA-Z0-9_-]/g, '_');
+            if (!baseNew) return sendJson(res, 400, { error: 'Некорректное имя' });
+
+            const safeNew = baseNew + oldExt;
+            const oldPath = path.join(ATLAS_DIR, safeOld);
+            const newPath = path.join(ATLAS_DIR, safeNew);
+
+            if (!fs.existsSync(oldPath)) return sendJson(res, 404, { error: 'Файл не найден' });
+            if (fs.existsSync(newPath) && safeOld !== safeNew) {
+                return sendJson(res, 400, { error: 'Файл с таким именем уже существует' });
+            }
+
+            fs.renameSync(oldPath, newPath);
+            return sendJson(res, 200, { status: 'ok', filename: safeNew, files: listAtlases() });
+        }
+
+        // Удаление атласа
+        if (urlPath === '/api/delete-atlas' && req.method === 'POST') {
+            const { filename } = JSON.parse(await readBody(req));
+            const safeName = path.basename(filename);
+            const targetPath = path.join(ATLAS_DIR, safeName);
+            if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+            return sendJson(res, 200, { status: 'ok', files: listAtlases() });
+        }
+
+        // Раздача файлов из atlases/
         if (urlPath.startsWith('/atlases/')) {
             const fileName = path.basename(urlPath);
             const filePath = path.join(ATLAS_DIR, fileName);
@@ -172,6 +244,7 @@ const server = http.createServer(async (req, res) => {
             }
         }
 
+        // Раздача статики из public/
         const filePath = path.join(PUBLIC_DIR, urlPath === '/' ? 'index.html' : urlPath);
         if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
             const ext = path.extname(filePath).toLowerCase();
@@ -183,8 +256,7 @@ const server = http.createServer(async (req, res) => {
         res.end('Not Found');
     } catch (err) {
         console.error(err);
-        res.writeHead(500);
-        res.end(JSON.stringify({ error: err.message }));
+        sendJson(res, 500, { error: err.message });
     }
 });
 

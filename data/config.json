@@ -1,5 +1,5 @@
 {
-  "atlasFile": "1000451805.png",
+  "atlasFile": "tiles.png",
   "fps": 10,
   "showHitboxes": false,
   "entities": {
@@ -10,8 +10,21 @@
       "hitW": 45,
       "hitH": 90,
       "hitY": 0,
-      "frames": [],
-      "scale": 1
+      "frames": [
+        {
+          "x": 48,
+          "y": 128,
+          "w": 80,
+          "h": 1
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "player",
+      "custom": false
     },
     "player_jump": {
       "label": "Игрок: Прыжок (jump)",
@@ -21,7 +34,13 @@
       "hitH": 85,
       "hitY": 0,
       "frames": [],
-      "scale": 1
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "player",
+      "custom": false
     },
     "player_slide": {
       "label": "Игрок: Подкат (slide)",
@@ -31,35 +50,67 @@
       "hitH": 45,
       "hitY": 0,
       "frames": [],
-      "scale": 1
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "player",
+      "custom": false
     },
     "obstacle_block": {
       "label": "Препятствие: Блок (прыжок)",
-      "drawW": 105,
-      "drawH": 75,
-      "hitW": 85,
-      "hitH": 55,
+      "drawW": 120,
+      "drawH": 120,
+      "hitW": 120,
+      "hitH": 90,
       "hitY": 0,
-      "frames": [],
-      "scale": 1
+      "frames": [
+        {
+          "x": 16,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "obstacle",
+      "custom": false
     },
     "obstacle_tall": {
       "label": "Препятствие: Стена (обойти)",
-      "drawW": 110,
-      "drawH": 145,
-      "hitW": 85,
-      "hitH": 140,
+      "drawW": 120,
+      "drawH": 360,
+      "hitW": 120,
+      "hitH": 360,
       "hitY": 0,
-      "frames": [],
-      "scale": 1
+      "frames": [
+        {
+          "x": 0,
+          "y": 9,
+          "w": 8,
+          "h": 24
+        }
+      ],
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 10,
+      "kind": "obstacle",
+      "custom": false
     },
     "obstacle_high": {
       "label": "Препятствие: Балка (подкат)",
       "drawW": 120,
       "drawH": 120,
       "hitW": 120,
-      "hitH": 120,
-      "hitY": 0,
+      "hitH": 60,
+      "hitY": 60,
       "frames": [
         {
           "x": 8,
@@ -68,7 +119,13 @@
           "h": 8
         }
       ],
-      "scale": 1
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "obstacle",
+      "custom": false
     },
     "coin": {
       "label": "Монетка",
@@ -78,7 +135,13 @@
       "hitH": 55,
       "hitY": 25,
       "frames": [],
-      "scale": 1
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 30,
+      "kind": "coin",
+      "custom": false
     },
     "floor_tile": {
       "label": "Тайл пола (3D дорога)",
@@ -95,7 +158,13 @@
           "h": 8
         }
       ],
-      "scale": 1
+      "scale": 1,
+      "drawX": 0,
+      "drawY": 0,
+      "hitX": 0,
+      "spawnWeight": 100,
+      "kind": "floor",
+      "custom": false
     }
   }
 }

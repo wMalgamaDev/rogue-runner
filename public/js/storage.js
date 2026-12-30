@@ -1,0 +1,46 @@
+export const ProjectStorage = {
+    async loadSave() {
+        return (await fetch('/api/save')).json();
+    },
+    async writeSave(data) {
+        await fetch('/api/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+    },
+    async loadConfig() {
+        return (await fetch('/api/config')).json();
+    },
+    async writeConfig(cfg) {
+        await fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cfg)
+        });
+    },
+    async listAtlases() {
+        return (await fetch('/api/atlases')).json();
+    },
+    async uploadAtlas(filename, dataUrl) {
+        return (await fetch('/api/upload-atlas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename, dataUrl })
+        })).json();
+    },
+    async renameAtlas(oldName, newName) {
+        return (await fetch('/api/rename-atlas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ oldName, newName })
+        })).json();
+    },
+    async deleteAtlas(filename) {
+        return (await fetch('/api/delete-atlas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename })
+        })).json();
+    }
+};
