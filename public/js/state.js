@@ -46,6 +46,22 @@ export function ensureFullConfig(cfg) {
         for (const [k, defEnt] of Object.entries(def.entities)) {
             if (!cfg.entities[k]) cfg.entities[k] = defEnt;
         }
+        for (const ent of Object.values(cfg.entities)) {
+            if (!Array.isArray(ent.placementRules)) {
+                ent.placementRules = [];
+                if (ent.tilePlacement === 'fixed') {
+                    ent.placementRules.push({
+                        every: ent.fixedEvery ?? 4,
+                        offset: ent.fixedOffset ?? 0,
+                        positions: ent.fixedPositions ?? '1',
+                        heightTiles: ent.fixedHeightTiles ?? 0,
+                        flipX: false,
+                        flipY: false,
+                        angle: 0
+                    });
+                }
+            }
+        }
     }
 
     if (typeof cfg.fps !== 'number') cfg.fps = 10;

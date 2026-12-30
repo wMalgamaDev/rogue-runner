@@ -156,6 +156,47 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
                             <div class="field"><span>Draw X</span><input type="number" id="entDrawX"></div>
                             <div class="field"><span>Draw Y</span><input type="number" id="entDrawY"></div>
                         </div>
+                        <div id="glowSettingsBlock" style="margin-top:6px; background:#131313; padding:7px; border-radius:5px; border:1px solid #2b2b2b;">
+                            <label style="font-size:11px; display:flex; align-items:center; gap:6px; margin-bottom:6px; cursor:pointer;">
+                                <input type="checkbox" id="entGlow"> Светится (сферический 3D-свет)
+                            </label>
+                            <div id="glowPointFields" style="display:none;">
+                                <div class="field" style="margin-bottom:6px;">
+                                    <span>Цвет свечения (HSV + HEX):</span>
+                                    <div id="entGlowColorPicker"></div>
+                                </div>
+                                <div class="grid-4" style="margin-bottom:6px;">
+                                    <div class="field"><span>Сила</span><input type="text" inputmode="decimal" id="entGlowIntensity"></div>
+                                    <div class="field"><span>Glow X</span><input type="number" id="entGlowX"></div>
+                                    <div class="field"><span>Glow Y</span><input type="number" id="entGlowY"></div>
+                                    <div class="field"><span>Glow Z</span><input type="number" id="entGlowZ"></div>
+                                </div>
+                                <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+                                    <span style="font-size:10px; color:#9e9e9e;">3D-вьюпорт света (крутить 360°):</span>
+                                    <select id="glowPreviewRuleSelect" style="width:auto; max-width:55%; padding:3px 6px; font-size:11px;"></select>
+                                </div>
+                                <canvas id="glowPreviewCanvas" style="width:100%; height:180px; background:#0b0b0b; border:1px solid #383838; border-radius:5px; display:block; touch-action:none;"></canvas>
+                            </div>
+                        </div>
+
+                        <div id="surfaceFixedBlock" style="display:none; background:#131313; padding:7px; border-radius:5px; border:1px solid #2b2b2b; margin-top:6px;">
+                            <div class="field" style="margin-bottom:6px;">
+                                <span>Режим спавна на уровне:</span>
+                                <select id="entTilePlacement">
+                                    <option value="random">Случайный (по весу)</option>
+                                    <option value="fixed">Фиксированно каждые N блоков</option>
+                                </select>
+                            </div>
+                            <div id="surfaceFixedFields" style="display:none;">
+                                <div class="row" style="justify-content:space-between; margin-bottom:5px;">
+                                    <span style="font-size:10px; color:#bdbdbd; font-weight:bold;">Правила генерации по сетке:</span>
+                                    <button class="small-btn" id="addPlacementRuleBtn">+ ПРАВИЛО</button>
+                                </div>
+                                <div id="placementRulesList"></div>
+                                <div class="hint" id="fixedPixelHint" style="margin-top:4px; margin-bottom:0;">Попиксельный сдвиг задаётся в Draw X/Y и Hit X/Y.</div>
+                            </div>
+                        </div>
+
                         <p class="hint" id="surfaceVariationHint" style="display:none; color:#bdbdbd; background:#141414; padding:6px; border-radius:4px; border:1px solid #333; margin-bottom:0;">
                             Вариации тайлов: создайте несколько объектов этого типа и задайте «Вес спавна». 1 кадр = статичный тайл, &gt;1 = анимация.
                         </p>
@@ -210,13 +251,17 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
                     </div>
 
                     <div class="dev-section" id="hitboxSettingsBlock">
-                        <h3>Хитбокс и 2D-превью</h3>
-                        <div class="grid-4">
+                        <h3>Хитбокс (размер и смещение px)</h3>
+                        <div class="grid-4" style="margin-bottom:0;">
                             <div class="field"><span>Hit W</span><input type="number" id="entHitW"></div>
                             <div class="field"><span>Hit H</span><input type="number" id="entHitH"></div>
                             <div class="field"><span>Hit X</span><input type="number" id="entHitX"></div>
                             <div class="field"><span>Hit Y</span><input type="number" id="entHitY"></div>
                         </div>
+                    </div>
+
+                    <div class="dev-section" id="entityPreviewSection">
+                        <h3>2D-превью объекта и хитбокса</h3>
                         <p class="hint" id="finalSizeHint" style="color:#d4d4d4; text-align:center;"></p>
                         <canvas id="entityPreviewCanvas" width="160" height="160"></canvas>
                     </div>

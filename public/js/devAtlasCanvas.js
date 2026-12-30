@@ -150,7 +150,6 @@ export class AtlasCanvasEditor {
         const sHitH = ent.hitH * sc;
         const sHitX = (ent.hitX || 0) * sc;
         const sHitY = (ent.hitY || 0) * sc;
-
         const maxExtent = Math.max(laneW + 10, sDrawH + Math.abs(sDrawY), sHitH + Math.abs(sHitY), sDrawW, sHitW);
         const viewScale = Math.min(0.85, (ch - 36) / maxExtent);
         const floorY = ch - 22;

@@ -3,10 +3,12 @@ import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { TunnelRenderer } from './renderer3d.js';
 import { resetCombatState, isSpawningBlockedByEnemy, updateCombat, appendCombatRenderItems } from './combat.js';
+import { spawnFixedGridRows } from './gridSpawner.js';
 
 let mainRenderer = null;
 let scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn;
 let lastTimestamp = 0;
+let lastFixedGridRow = { value: -1 };
 let lastScoreText = '';
 let lastCoinsText = '';
 let fpsFrames = 0;
@@ -43,6 +45,7 @@ export function startGame() {
     state.speed = phys.baseSpeed;
     state.worldDistance = 0;
     state.objects = [];
+    lastFixedGridRow.value = -1;
     resetCombatState();
 
     state.player.lane = 0;
@@ -101,10 +104,10 @@ function spawnRow() {
     const allEntities = Object.entries(state.gameConfig.entities);
 
     // Используем метаданные из ENTITY_KINDS вместо захардкоженных списков
-    const obstacles = allEntities.filter(([, e]) => e.kind === 'obstacle');
+    const obstacles = allEntities.filter(([, e]) => e.kind === 'obstacle' && e.tilePlacement !== 'fixed');
     const laneExtras = allEntities.filter(([, e]) => {
         const meta = ENTITY_KINDS[e.kind];
-        return meta && !meta.isSurface && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile';
+        return meta && !meta.isSurface && e.tilePlacement !== 'fixed' && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile';
     });
 
     const maxObs = Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
@@ -282,6 +285,9 @@ function loop(timestamp) {
     if (player.slideTimer > 0) player.slideTimer = Math.max(0, player.slideTimer - step);
 
     if (!isRunnerStopped) {
+        if (!isSpawningBlockedByEnemy()) {
+            spawnFixedGridRows(lastFixedGridRow);
+        }
         state.spawnTimer -= state.speed * step;
         if (state.spawnTimer <= 0) {
             if (!isSpawningBlockedByEnemy()) spawnRow();
@@ -300,7 +306,7 @@ function loop(timestamp) {
             const objEnt = state.gameConfig.entities[obj.entityKey];
             const objX = obj.lane * wCfg.laneWidth;
 
-            if (objEnt && checkCollision(player.x, player.y, playerEnt, objX, objEnt)) {
+            if (objEnt && checkCollision(player.x, player.y, playerEnt, objX, objEnt, obj.y || 0)) {
                 if (obj.kind === 'coin') {
                     state.sessionCoins++;
                     state.objects.splice(i, 1);
@@ -338,8 +344,14 @@ function loop(timestamp) {
         ...state.objects.map(o => ({
             entityKey: o.entityKey,
             x: o.lane * wCfg.laneWidth,
-            y: 0,
+            y: o.y || 0,
             z: o.z,
+            flipX: Boolean(o.flipX),
+            flipY: Boolean(o.flipY),
+            angle: Number(o.angle) || 0,
+            glowX: o.glowX,
+            glowY: o.glowY,
+            glowZ: o.glowZ,
             hasShadow: o.kind === 'coin',
             shadowRadius: 18
         }))

@@ -17,16 +17,27 @@ export class TunnelRenderer {
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(60, 1, 1, 6000);
 
-        this.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.ambientLight = new THREE.AmbientLight(0xffffff, 1);
+        this.scene.add(this.ambientLight);
+
+        this.pointLights = [];
+        for (let i = 0; i < 8; i++) {
+            const pl = new THREE.PointLight(0xffe4a0, 0, 600, 0.8);
+            pl.visible = false;
+            this.scene.add(pl);
+            this.pointLights.push(pl);
+        }
+
+        this.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
         this.floorMesh.rotation.x = -Math.PI / 2;
 
-        this.ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
         this.ceilMesh.rotation.x = Math.PI / 2;
 
-        this.leftWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.leftWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
         this.leftWallMesh.rotation.y = Math.PI / 2;
 
-        this.rightWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+        this.rightWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
         this.rightWallMesh.rotation.y = -Math.PI / 2;
 
         this.scene.add(this.floorMesh, this.ceilMesh, this.leftWallMesh, this.rightWallMesh);
@@ -48,6 +59,8 @@ export class TunnelRenderer {
         this.shadowPool = [];
         this.hitboxPool = [];
         this.hpBarPool = [];
+        this.glowMarkerPool = [];
+        this.glowSphereGeo = new THREE.SphereGeometry(8, 10, 8);
 
         this.shadowGeo = new THREE.CircleGeometry(1, 16);
         this.shadowGeo.rotateX(-Math.PI / 2);
@@ -109,6 +122,10 @@ export class TunnelRenderer {
             this.scene.fog.near = wCfg.fogNear ?? 600;
             this.scene.fog.far = wCfg.maxZ || 2200;
         }
+
+        const ambLevel = Number.isFinite(Number(wCfg.ambientLight)) ? Math.max(0, Number(wCfg.ambientLight)) : 1;
+        this.ambientLight.color.set(wCfg.lightColor || "#ffffff");
+        this.ambientLight.intensity = ambLevel;
 
         const fps = state.gameConfig?.fps || 10;
         const animStep = Math.floor(animTime * fps);
@@ -259,7 +276,7 @@ export class TunnelRenderer {
 
     acquireSprite(idx) {
         if (!this.spritePool[idx]) {
-            const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+            const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, emissive: 0x000000 });
             const mesh = new THREE.Mesh(this.planeGeo, mat);
             this.billboardGroup.add(mesh);
             this.spritePool[idx] = mesh;
@@ -294,6 +311,17 @@ export class TunnelRenderer {
         return this.hpBarPool[idx];
     }
 
+    acquireGlowMarker(idx) {
+        if (!this.glowMarkerPool[idx]) {
+            const mat = new THREE.MeshBasicMaterial({ color: 0xffe4a0, wireframe: true });
+            const mesh = new THREE.Mesh(this.glowSphereGeo, mat);
+            this.billboardGroup.add(mesh);
+            this.glowMarkerPool[idx] = mesh;
+        }
+        this.glowMarkerPool[idx].visible = true;
+        return this.glowMarkerPool[idx];
+    }
+
     acquireHitbox(idx) {
         if (!this.hitboxPool[idx]) {
             const mat = new THREE.LineBasicMaterial({ color: 0xff3b3b });
@@ -324,6 +352,8 @@ export class TunnelRenderer {
         for (let i = 0; i < this.shadowPool.length; i++) this.shadowPool[i].visible = false;
         for (let i = 0; i < this.hitboxPool.length; i++) this.hitboxPool[i].visible = false;
         for (let i = 0; i < this.hpBarPool.length; i++) this.hpBarPool[i].visible = false;
+        for (let i = 0; i < this.pointLights.length; i++) this.pointLights[i].visible = false;
+        for (let i = 0; i < this.glowMarkerPool.length; i++) this.glowMarkerPool[i].visible = false;
 
         if (collisionZoneZ !== null) {
             const roadW = wCfg.laneWidth * (wCfg.laneCount || 3);
@@ -334,7 +364,7 @@ export class TunnelRenderer {
             this.debugZoneMesh.visible = false;
         }
 
-        let spIdx = 0, shIdx = 0, hbIdx = 0, hpIdx = 0;
+        let spIdx = 0, shIdx = 0, hbIdx = 0, hpIdx = 0, glIdx = 0, gmIdx = 0;
         const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666", enemy: "#f87171", projectile: "#fbbf24" };
 
         for (const item of items) {
@@ -371,13 +401,60 @@ export class TunnelRenderer {
                 sp.material.map = tex;
                 sp.material.needsUpdate = true;
             }
-            sp.scale.set(dw, dh, 1);
+            if (ent.glow) {
+                const gLvl = Math.max(0.05, Number(ent.glowIntensity) || 1);
+                const gCol = ent.glowColor || wCfg.lightColor || "#ffe4a0";
+                const rawGx = typeof item.glowX === "number" ? item.glowX : (Number(ent.glowX) || 0);
+                const rawGy = typeof item.glowY === "number" ? item.glowY : (Number(ent.glowY) || 0);
+                const rawGz = typeof item.glowZ === "number" ? item.glowZ : (Number(ent.glowZ) || 0);
+
+                const spCx = wx + ((ent.drawX || 0) * (item.flipX ? -1 : 1)) * sc;
+                const spCy = wy + ((ent.drawY || 0) * (item.flipY ? -1 : 1)) * sc + dh / 2;
+                const relX = (rawGx * (item.flipX ? -1 : 1)) * sc - ((ent.drawX || 0) * (item.flipX ? -1 : 1)) * sc;
+                const relY = (rawGy * (item.flipY ? -1 : 1)) * sc - (((ent.drawY || 0) * (item.flipY ? -1 : 1)) * sc + dh / 2);
+                const angRad = (Number(item.angle) || 0) * DEG2RAD;
+                const cosA = Math.cos(angRad);
+                const sinA = Math.sin(angRad);
+
+                const gx = spCx + (relX * cosA - relY * sinA);
+                const gy = spCy + (relX * sinA + relY * cosA);
+                const gz = wz - rawGz * sc;
+
+                sp.material.emissiveMap = tex;
+                sp.material.emissive.set(gCol);
+                sp.material.emissiveIntensity = Math.min(3, 0.75 + gLvl * 0.55);
+
+                if (glIdx < this.pointLights.length && item.z > -100 && item.z < (wCfg.maxZ || 2200)) {
+                    const pl = this.pointLights[glIdx++];
+                    pl.visible = true;
+                    pl.color.set(gCol);
+                    pl.intensity = gLvl * 28;
+                    pl.distance = 320 + gLvl * 480;
+                    pl.position.set(gx, gy, gz);
+                }
+
+                if (cfg.showHitboxes) {
+                    const gm = this.acquireGlowMarker(gmIdx++);
+                    gm.material.color.set(gCol);
+                    gm.position.set(gx, gy, gz);
+                }
+            } else {
+                sp.material.emissiveMap = null;
+                sp.material.emissive.setHex(0x000000);
+                sp.material.emissiveIntensity = 0;
+            }
+            const sx = item.flipX ? -dw : dw;
+            const sy = item.flipY ? -dh : dh;
+            sp.scale.set(sx, sy, 1);
             sp.position.set(
                 wx + (ent.drawX || 0) * sc,
                 wy + (ent.drawY || 0) * sc + dh / 2,
                 wz
             );
             sp.quaternion.copy(this.camera.quaternion);
+            if (item.angle) {
+                sp.rotateZ((Number(item.angle) || 0) * DEG2RAD);
+            }
 
             if (typeof item.hpRatio === "number") {
                 const bar = this.acquireHpBar(hpIdx++);

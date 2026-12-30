@@ -104,7 +104,9 @@ export const SETTINGS_SCHEMA = {
         { section: 'Геометрия коридора и цвета', key: 'randomTiles', label: 'Рандомизация тайлов', type: 'checkbox', default: true },
         { section: 'Геометрия коридора и цвета', key: 'tileSeed', label: 'Сид вариаций тайлов', type: 'number', min: 1, max: 999999, step: 1, default: 1337 },
         { section: 'Геометрия коридора и цвета', key: 'bgColor', label: 'Цвет фона', type: 'color', default: '#000000' },
-        { section: 'Геометрия коридора и цвета', key: 'fogColor', label: 'Цвет тумана', type: 'color', default: '#000000' }
+        { section: 'Геометрия коридора и цвета', key: 'fogColor', label: 'Цвет тумана', type: 'color', default: '#000000' },
+        { section: 'Геометрия коридора и цвета', key: 'ambientLight', label: 'Освещение уровня (0-1)', type: 'number', min: 0, max: 1.5, step: 0.05, default: 1 },
+        { section: 'Геометрия коридора и цвета', key: 'lightColor', label: 'Цвет освещения', type: 'color', default: '#ffffff' }
     ],
     physics: [
         { section: 'Скорость и очки', key: 'baseSpeed', label: 'Начальная скорость', type: 'number', min: 1, max: 100, step: 0.5, default: 15 },
@@ -158,6 +160,13 @@ export function createEntityTemplate(kind, label, custom = true, overrides = {})
         hitX: meta.defaultHit.x,
         hitY: meta.defaultHit.y,
         frames: [],
+        glow: false,
+        glowIntensity: 1,
+        glowColor: '#ffe4a0',
+        glowX: 0,
+        glowY: 40,
+        glowZ: 0,
+        ...(meta.hasSpawnWeight && kind !== 'enemy' && kind !== 'projectile' ? { tilePlacement: 'random', placementRules: [] } : {}),
         ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge', speedMult: 1, trajRules: [] } : {}),
         ...overrides
     };

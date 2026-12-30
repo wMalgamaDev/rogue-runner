@@ -6,6 +6,9 @@ import { AtlasCanvasEditor } from './devAtlasCanvas.js';
 import { DevLivePreviews } from './devPreviews.js';
 import { AttackPatternEditor } from './devPatternEditor.js';
 import { ProjectileTrajectoryEditor } from './devProjectileEditor.js';
+import { PlacementRulesEditor } from './devPlacementEditor.js';
+import { mountCustomColorPicker } from './devColorPicker.js';
+import { GlowOrbitViewport } from './devGlowViewport.js';
 import { initDevSubTabs, switchToSubTab } from './devUiLayout.js';
 
 let selectedEntityKey = 'player_run';
@@ -14,6 +17,10 @@ let atlasCanvas = null;
 let livePreviews = null;
 let patternEditor = null;
 let projTrajEditor = null;
+let placementEditor = null;
+let glowViewport = null;
+let entGlowPicker = null;
+const schemaColorPickers = new Map();
 
 export function initDevMenu() {
     atlasCanvas = new AtlasCanvasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
@@ -50,6 +57,30 @@ export function initDevMenu() {
         }
     });
     projTrajEditor.init();
+    placementEditor = new PlacementRulesEditor({
+        getEntity: () => state.gameConfig?.entities?.[selectedEntityKey],
+        onChange: () => {
+            state.textureRevision++;
+            const cur = state.gameConfig?.entities?.[selectedEntityKey];
+            syncGlowRuleSelect(cur);
+            if (cur?.glow && glowViewport) glowViewport.render();
+        }
+    });
+    placementEditor.init();
+    glowViewport = new GlowOrbitViewport(
+        document.getElementById('glowPreviewCanvas'),
+        () => state.gameConfig?.entities?.[selectedEntityKey]
+    );
+    const glowCpHost = document.getElementById('entGlowColorPicker');
+    if (glowCpHost) {
+        entGlowPicker = mountCustomColorPicker(glowCpHost, '#ffe4a0', (hex) => {
+            const ent = state.gameConfig?.entities?.[selectedEntityKey];
+            if (!ent) return;
+            ent.glowColor = hex;
+            atlasCanvas.drawPreview();
+            glowViewport?.render();
+        });
+    }
 
     buildKindSelect();
     buildSchemaSections('world', 'worldSettingsContainer', () => livePreviews.renderWorldViewport());
@@ -130,7 +161,16 @@ function buildSchemaSections(groupName, containerId, onChange = null) {
                 const opts = item.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
                 field.innerHTML = `<span>${item.label}:</span><select id="${inputId}">${opts}</select>`;
             } else if (item.type === 'color') {
-                field.innerHTML = `<span>${item.label}:</span><input type="color" id="${inputId}">`;
+                field.style.gridColumn = 'span 2';
+                field.innerHTML = `<span>${item.label}:</span><div id="${inputId}_cp"></div>`;
+                const cpHost = field.querySelector(`#${inputId}_cp`);
+                const picker = mountCustomColorPicker(cpHost, item.default || '#000000', (hex) => {
+                    state.gameConfig[groupName][item.key] = hex;
+                    if (onChange) onChange();
+                });
+                schemaColorPickers.set(inputId, picker);
+                grid.appendChild(field);
+                continue;
             } else {
                 field.innerHTML = `<span>${item.label}:</span><input type="text" inputmode="decimal" id="${inputId}">`;
             }
@@ -171,7 +211,9 @@ function syncSchemaInputs() {
             const el = document.getElementById(`cfg_${groupName}_${item.key}`);
             if (!el) continue;
             const val = state.gameConfig[groupName][item.key];
-            if (item.type === 'checkbox') el.checked = !!val;
+            if (item.type === 'color') {
+                schemaColorPickers.get(`cfg_${groupName}_${item.key}`)?.setValue(val || item.default || '#000000');
+            } else if (item.type === 'checkbox') el.checked = !!val;
             else el.value = val;
         }
     }
@@ -213,6 +255,7 @@ function setupTabs() {
 
     document.getElementById('closeDevBtn').addEventListener('click', () => {
         livePreviews.stop();
+        if (glowViewport) glowViewport.dispose();
         devModal.classList.add('hidden');
     });
 }
@@ -274,6 +317,35 @@ function loadEntityIntoForm() {
     }
     const surfaceHint = document.getElementById('surfaceVariationHint');
     if (surfaceHint) surfaceHint.style.display = meta.isSurface ? 'block' : 'none';
+
+    const glowBlock = document.getElementById('glowSettingsBlock');
+    if (glowBlock) glowBlock.style.display = meta.isSurface ? 'none' : 'block';
+    const previewSec = document.getElementById('entityPreviewSection');
+    if (previewSec) previewSec.style.display = meta.isSurface ? 'none' : 'block';
+
+    document.getElementById('entGlow').checked = !!ent.glow;
+    document.getElementById('glowPointFields').style.display = ent.glow ? 'block' : 'none';
+    if (entGlowPicker) entGlowPicker.setValue(ent.glowColor || '#ffe4a0');
+    document.getElementById('entGlowIntensity').value = ent.glowIntensity ?? 1;
+    document.getElementById('entGlowX').value = ent.glowX ?? 0;
+    document.getElementById('entGlowY').value = ent.glowY ?? 40;
+    document.getElementById('entGlowZ').value = ent.glowZ ?? 0;
+    syncGlowRuleSelect(ent);
+    if (ent.glow && glowViewport) glowViewport.render();
+
+    const fixedBlock = document.getElementById('surfaceFixedBlock');
+    const canFixGrid = meta.hasSpawnWeight && ent.kind !== 'enemy' && ent.kind !== 'projectile';
+    if (fixedBlock) {
+        fixedBlock.style.display = canFixGrid ? 'block' : 'none';
+        if (canFixGrid) {
+            const mode = ent.tilePlacement || 'random';
+            document.getElementById('entTilePlacement').value = mode;
+            document.getElementById('surfaceFixedFields').style.display = mode === 'fixed' ? 'block' : 'none';
+            const pxHint = document.getElementById('fixedPixelHint');
+            if (pxHint) pxHint.style.display = meta.isSurface ? 'none' : 'block';
+            if (placementEditor) placementEditor.render();
+        }
+    }
 
     document.getElementById('entLabel').value = ent.label || selectedEntityKey;
     document.getElementById('entSpawnWeight').value = ent.spawnWeight ?? 30;
@@ -356,11 +428,38 @@ function bindEntityEvents() {
         ['entAttackInterval', 'attackInterval', 'float'],
         ['entProjectileSpeed', 'projectileSpeed', 'float'],
         ['entRewardCoins', 'rewardCoins', 'int'],
-        ['entProjSpeedMult', 'speedMult', 'float']
+        ['entProjSpeedMult', 'speedMult', 'float'],
+        ['entGlowIntensity', 'glowIntensity', 'float'],
+        ['entGlowX', 'glowX', 'int'],
+        ['entGlowY', 'glowY', 'int'],
+        ['entGlowZ', 'glowZ', 'int']
     ];
     document.getElementById('jumpToPatternsBtn')?.addEventListener('click', () => {
         document.querySelector('.tab-btn[data-tab="tabCombat"]')?.click();
         switchToSubTab('subCombatPatterns');
+    });
+    document.getElementById('entGlow').addEventListener('change', e => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        if (!ent) return;
+        ent.glow = e.target.checked;
+        document.getElementById('glowPointFields').style.display = ent.glow ? 'block' : 'none';
+        if (placementEditor) placementEditor.render();
+        atlasCanvas.drawPreview();
+        if (ent.glow && glowViewport) glowViewport.render();
+    });
+    document.getElementById('glowPreviewRuleSelect')?.addEventListener('change', (e) => {
+        if (!glowViewport) return;
+        glowViewport.ruleIndex = parseInt(e.target.value, 10);
+        glowViewport.render();
+    });
+    document.getElementById('entTilePlacement').addEventListener('change', e => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        if (!ent) return;
+        ent.tilePlacement = e.target.value;
+        document.getElementById('surfaceFixedFields').style.display = ent.tilePlacement === 'fixed' ? 'block' : 'none';
+        state.textureRevision++;
+        syncGlowRuleSelect(ent);
+        if (ent.glow && glowViewport) glowViewport.render();
     });
     document.getElementById('entProjBehavior').addEventListener('change', e => {
         const ent = state.gameConfig.entities[selectedEntityKey];
@@ -385,6 +484,9 @@ function bindEntityEvents() {
             if (prop === 'spawnWeight') state.textureRevision++;
             updateFinalSizeHint(ent);
             atlasCanvas.drawPreview();
+            if (ent.glow && glowViewport && (prop === 'glowIntensity' || prop === 'glowX' || prop === 'glowY' || prop === 'glowZ' || prop === 'scale' || prop === 'drawW' || prop === 'drawH')) {
+                glowViewport.render();
+            }
         });
     });
 }
@@ -487,4 +589,17 @@ function renderEnemyPatternsCheckboxes(enemyKey, ent) {
         });
         box.appendChild(row);
     }
+}
+
+function syncGlowRuleSelect(ent) {
+    const sel = document.getElementById('glowPreviewRuleSelect');
+    if (!sel || !glowViewport) return;
+    const rules = (ent?.tilePlacement === 'fixed' && Array.isArray(ent.placementRules)) ? ent.placementRules : [];
+    let opts = '<option value="-1">Базовая точка объекта</option>';
+    rules.forEach((r, i) => {
+        opts += `<option value="${i}">Правило #${i + 1} (X:${r.glowX ?? ent.glowX ?? 0}, Y:${r.glowY ?? ent.glowY ?? 40}, Z:${r.glowZ ?? ent.glowZ ?? 0})</option>`;
+    });
+    sel.innerHTML = opts;
+    if (glowViewport.ruleIndex >= rules.length) glowViewport.ruleIndex = -1;
+    sel.value = String(glowViewport.ruleIndex);
 }

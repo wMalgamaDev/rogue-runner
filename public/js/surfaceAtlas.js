@@ -61,8 +61,31 @@ export function getSurfaceCandidates(kind) {
     const cfg = state.gameConfig;
     if (!cfg || !cfg.entities) return [];
     return Object.entries(cfg.entities)
-        .filter(([, ent]) => ent.kind === kind && (ent.spawnWeight || 0) > 0)
-        .map(([key, ent], index) => ({ key, ent, index }));
+        .filter(([, ent]) => ent.kind === kind && ((ent.spawnWeight || 0) > 0 || (ent.tilePlacement === 'fixed' && Array.isArray(ent.placementRules) && ent.placementRules.length > 0)))
+        .map(([key, ent], index) => {
+            const rules = Array.isArray(ent.placementRules) ? ent.placementRules.map(r => {
+                const posList = String(r.positions ?? '0')
+                    .split(',')
+                    .map(s => parseInt(s.trim(), 10))
+                    .filter(n => Number.isFinite(n));
+                return { ...r, posSet: new Set(posList) };
+            }) : [];
+            return { key, ent, index, rules };
+        });
+}
+
+function findFixedCandidate(candidates, col, row) {
+    for (const c of candidates) {
+        if (c.ent.tilePlacement !== 'fixed') continue;
+        for (const r of c.rules) {
+            const every = Math.max(1, Math.round(Number(r.every) || 1));
+            const offset = ((Math.round(Number(r.offset) || 0) % every) + every) % every;
+            if ((row % every) === offset && r.posSet.has(col)) {
+                return { candidate: c, rule: r };
+            }
+        }
+    }
+    return null;
 }
 
 function pickWeightedIndex(candidates, roll) {
@@ -97,16 +120,34 @@ function drawFallbackVariationTile(ctx, dx, dy, kind, varIdx) {
     drawPixelNumber(ctx, varIdx, dx + half, dy + half);
 }
 
-function drawVariationFrame(ctx, dx, dy, kind, candidate, varIdx, animStep) {
+function drawVariationFrame(ctx, dx, dy, kind, candidate, varIdx, animStep, rule = null) {
     const frames = candidate?.ent?.frames;
+    const flipX = Boolean(rule?.flipX);
+    const flipY = Boolean(rule?.flipY);
+    const angle = Number(rule?.angle) || 0;
+    const hasTransform = flipX || flipY || angle !== 0;
+
+    if (hasTransform) {
+        ctx.save();
+        ctx.translate(dx + TILE_PX / 2, dy + TILE_PX / 2);
+        if (angle !== 0) ctx.rotate((angle * Math.PI) / 180);
+        ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+        ctx.translate(-TILE_PX / 2, -TILE_PX / 2);
+    }
+
+    const drawX = hasTransform ? 0 : dx;
+    const drawY = hasTransform ? 0 : dy;
+
     if (state.atlasLoaded && state.atlasImage && frames && frames.length > 0) {
         const fr = frames[animStep % frames.length];
         if (fr && fr.w > 0 && fr.h > 0) {
-            ctx.drawImage(state.atlasImage, fr.x, fr.y, fr.w, fr.h, dx, dy, TILE_PX, TILE_PX);
+            ctx.drawImage(state.atlasImage, fr.x, fr.y, fr.w, fr.h, drawX, drawY, TILE_PX, TILE_PX);
+            if (hasTransform) ctx.restore();
             return;
         }
     }
-    drawFallbackVariationTile(ctx, dx, dy, kind, varIdx);
+    drawFallbackVariationTile(ctx, drawX, drawY, kind, varIdx);
+    if (hasTransform) ctx.restore();
 }
 
 function computeAnimPeriod(candidates) {
@@ -122,7 +163,7 @@ let cachedCandidatesByKind = new Map();
 let cachedPeriodByKind = new Map();
 
 export function getRandomizedSurfaceTexture({ kind, cols, animStep, seed, salt = 1, transpose = false }) {
-    const sig = `${state.textureRevision}_${state.atlasLoaded ? 1 : 0}_${seed}`;
+    const sig = `${state.textureRevision}_${state.atlasLoaded ? 1 : 0}_${seed}_${cols}`;
 
     if (sig !== lastCacheKey) {
         for (const tex of textureCache.values()) tex.dispose();
@@ -156,15 +197,23 @@ export function getRandomizedSurfaceTexture({ kind, cols, animStep, seed, salt =
     const ctx = canvas.getContext("2d", { alpha: false });
     ctx.imageSmoothingEnabled = false;
 
+    const randomCandidates = candidates.filter(c => c.ent.tilePlacement !== 'fixed' && (c.ent.spawnWeight || 0) > 0);
     for (let r = 0; r < SHEET_ROWS; r++) {
         for (let c = 0; c < pow2Cols; c++) {
             const srcCol = c % safeCols;
-            const roll = hashCell(srcCol, r, seed, salt);
-            const varIdx = candidates.length > 0 ? pickWeightedIndex(candidates, roll) : 0;
-            const candidate = candidates[varIdx] || null;
+            const fixedHit = findFixedCandidate(candidates, srcCol, r);
+            let candidate = fixedHit ? fixedHit.candidate : null;
+            let rule = fixedHit ? fixedHit.rule : null;
+            let varIdx = candidate ? candidate.index : 0;
+            if (!candidate && randomCandidates.length > 0) {
+                const roll = hashCell(srcCol, r, seed, salt);
+                const rIdx = pickWeightedIndex(randomCandidates, roll);
+                candidate = randomCandidates[rIdx];
+                varIdx = candidate ? candidate.index : 0;
+            }
             const dx = (transpose ? r : c) * TILE_PX;
             const dy = (transpose ? c : r) * TILE_PX;
-            drawVariationFrame(ctx, dx, dy, kind, candidate, varIdx, frameSlot);
+            drawVariationFrame(ctx, dx, dy, kind, candidate, varIdx, frameSlot, rule);
         }
     }
 
