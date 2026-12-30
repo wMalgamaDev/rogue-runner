@@ -12,6 +12,7 @@ const THREE_DIR = path.join(__dirname, 'node_modules', 'three', 'build');
 
 const SAVE_FILE = path.join(DATA_DIR, 'save.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+const DEFAULT_CONFIG_FILE = path.join(DATA_DIR, 'default_config.json');
 
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -85,6 +86,7 @@ async function boot() {
                     raw.physics = { ...DEFAULT_CONFIG.physics, ...(raw.physics || {}) };
                     raw.spawn = { ...DEFAULT_CONFIG.spawn, ...(raw.spawn || {}) };
                     raw.combat = { ...DEFAULT_CONFIG.combat, ...(raw.combat || {}) };
+                    if (!raw.attackPatterns || typeof raw.attackPatterns !== 'object') raw.attackPatterns = DEFAULT_CONFIG.attackPatterns;
                     for (const [k, defEnt] of Object.entries(DEFAULT_CONFIG.entities)) {
                         if (!raw.entities[k]) raw.entities[k] = defEnt;
                     }

@@ -38,6 +38,7 @@ export function ensureFullConfig(cfg) {
     cfg.physics = { ...buildDefaultGroup('physics'), ...(cfg.physics || {}) };
     cfg.spawn = { ...buildDefaultGroup('spawn'), ...(cfg.spawn || {}) };
     cfg.combat = { ...buildDefaultGroup('combat'), ...(cfg.combat || {}) };
+    if (!cfg.attackPatterns || typeof cfg.attackPatterns !== 'object') cfg.attackPatterns = def.attackPatterns;
 
     if (!cfg.entities || Object.keys(cfg.entities).length === 0) {
         cfg.entities = def.entities;

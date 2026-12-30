@@ -5,49 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>2.5D Three.js Runner</title>
     <script type="importmap">
-    {
-        "imports": {
-            "three": "/vendor/three.module.js"
-        }
-    }
+    { "imports": { "three": "/vendor/three.module.js" } }
     </script>
     <script>
-window.onerror = function(msg, src, line) {
-    alert('Ошибка: ' + msg + '\nФайл: ' + src + ':' + line);
-};
-window.onunhandledrejection = function(e) {
-    alert('Promise: ' + (e.reason?.message || e.reason));
-};
+window.onerror = function(msg, src, line) { alert('Ошибка: ' + msg + '\nФайл: ' + src + ':' + line); };
+window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.message || e.reason)); };
 </script>
-
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
         body, html {
-            width: 100%; height: 100dvh; overflow: hidden;
-            background: #050505; color: #e5e5e5; font-family: monospace;
-            touch-action: none;
+            width: 100%; height: 100dvh; overflow: hidden; background: #050505;
+            color: #e5e5e5; font-family: monospace; touch-action: none;
             display: flex; justify-content: center; align-items: center;
         }
         #appShell {
-            position: relative;
-            width: 100%;
-            height: 100dvh;
-            max-width: calc(100dvh * 9 / 16);
-            background: #000;
-            overflow: hidden;
-            border-left: 1px solid #262626; border-right: 1px solid #262626;
+            position: relative; width: 100%; height: 100dvh; max-width: calc(100dvh * 9 / 16);
+            background: #000; overflow: hidden; border-left: 1px solid #262626; border-right: 1px solid #262626;
         }
         canvas#gameCanvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
         #ui {
             position: absolute; top: 12px; left: 12px; right: 12px;
             display: flex; justify-content: space-between; align-items: center;
-            font-size: 14px; font-weight: bold; text-shadow: 1px 1px 0 #000;
-            pointer-events: none; z-index: 5; color: #d4d4d4;
+            font-size: 13px; font-weight: bold; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 5; color: #d4d4d4;
         }
         .dev-open-btn {
-            pointer-events: auto; background: #262626; color: #f5f5f5;
-            border: 1px solid #525252; padding: 6px 12px; border-radius: 5px;
-            font-family: monospace; font-weight: bold; font-size: 13px; cursor: pointer;
+            pointer-events: auto; background: #262626; color: #f5f5f5; border: 1px solid #525252;
+            padding: 5px 10px; border-radius: 5px; font-family: monospace; font-weight: bold; font-size: 12px; cursor: pointer;
         }
         #overlay {
             position: absolute; inset: 0; background: rgba(10, 10, 10, 0.88);
@@ -55,77 +38,54 @@ window.onunhandledrejection = function(e) {
             gap: 16px; text-align: center; padding: 20px; z-index: 10;
         }
         button.primary {
-            padding: 12px 24px; font-size: 15px; font-family: monospace; font-weight: bold;
+            padding: 11px 20px; font-size: 14px; font-family: monospace; font-weight: bold;
             background: #e5e5e5; color: #121212; border: 1px solid #a3a3a3; border-radius: 6px; cursor: pointer;
         }
         button.small-btn {
-            padding: 6px 10px; font-size: 12px; font-family: monospace; font-weight: bold;
-            background: #2a2a2a; color: #e5e5e5; border: 1px solid #4a4a4a; border-radius: 4px; cursor: pointer;
+            padding: 6px 9px; font-size: 11px; font-family: monospace; font-weight: bold;
+            background: #282828; color: #e5e5e5; border: 1px solid #484848; border-radius: 4px; cursor: pointer;
         }
         button.small-btn.active-mode { background: #d4d4d4; color: #121212; border-color: #ffffff; }
         button.danger-btn { background: #331c1c; border-color: #7a3838; color: #e09999; }
         .hidden { display: none !important; }
-
-        #devModal {
-            position: absolute; inset: 0; background: #141414; z-index: 20;
-            display: flex; flex-direction: column; padding: 10px; overflow: hidden;
-        }
-        .dev-header {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1px solid #333; padding-bottom: 8px; margin-bottom: 8px;
-        }
-        .dev-header h2 { font-size: 16px; color: #f0f0f0; }
-        .dev-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
-        .tab-btn {
-            padding: 8px 4px; font-size: 11px; font-family: monospace; font-weight: bold;
-            background: #1f1f1f; color: #999; border: 1px solid #333; border-radius: 4px; cursor: pointer;
-        }
-        .tab-btn.active { background: #383838; color: #fff; border-color: #737373; }
+        #devModal { position: absolute; inset: 0; background: #121212; z-index: 20; display: flex; flex-direction: column; padding: 8px; overflow: hidden; }
+        .dev-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid #2b2b2b; }
+        .dev-header h2 { font-size: 14px; color: #f0f0f0; }
+        .dev-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-bottom: 6px; }
+        .tab-btn { padding: 7px 2px; font-size: 10px; font-family: monospace; font-weight: bold; background: #1b1b1b; color: #8c8c8c; border: 1px solid #2e2e2e; border-radius: 4px; cursor: pointer; }
+        .tab-btn.active { background: #363636; color: #fff; border-color: #6e6e6e; }
+        .subtab-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #181818; padding: 3px; border-radius: 5px; border: 1px solid #2b2b2b; margin-bottom: 8px; }
+        .subtab-btn { padding: 6px 4px; font-size: 11px; font-family: monospace; font-weight: bold; background: transparent; color: #8c8c8c; border: none; border-radius: 4px; cursor: pointer; }
+        .subtab-btn.active { background: #2e2e2e; color: #f5f5f5; }
         .dev-body { flex: 1; overflow-y: auto; touch-action: pan-y; padding-right: 2px; }
-        .dev-section {
-            background: #1c1c1c; padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #303030;
-        }
-        .dev-section h3 { font-size: 12px; color: #bdbdbd; margin-bottom: 8px; text-transform: uppercase; }
-        .row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-        .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #a3a3a3; }
-        input[type="number"], input[type="text"], select {
-            background: #101010; color: #f0f0f0; border: 1px solid #3d3d3d;
-            padding: 6px; border-radius: 4px; font-family: monospace; font-size: 13px; width: 100%;
-        }
-        input[type="color"] { background: #101010; border: 1px solid #3d3d3d; height: 31px; width: 100%; border-radius: 4px; }
-        select { font-size: 13px; font-weight: bold; color: #fff; padding: 7px; }
+        .dev-section, details.dev-accordion { background: #1a1a1a; padding: 9px; border-radius: 6px; margin-bottom: 8px; border: 1px solid #2d2d2d; }
+        .dev-section h3, details.dev-accordion > summary { font-size: 11px; color: #c4c4c4; text-transform: uppercase; font-weight: bold; list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .dev-section h3 { margin-bottom: 7px; }
+        details.dev-accordion > summary::-webkit-details-marker { display: none; }
+        details.dev-accordion > summary::after { content: '▾'; font-size: 12px; color: #7a7a7a; }
+        details.dev-accordion:not([open]) > summary::after { content: '▸'; }
+        details.dev-accordion[open] > summary { margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #282828; }
+        .row { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; flex-wrap: wrap; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; }
+        .field { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #9e9e9e; }
+        input[type="number"], input[type="text"], select { background: #0f0f0f; color: #f0f0f0; border: 1px solid #383838; padding: 5px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; width: 100%; }
+        .grid-4 input { padding: 5px 3px; text-align: center; font-size: 11px; }
+        input[type="color"] { background: #0f0f0f; border: 1px solid #383838; height: 29px; width: 100%; border-radius: 4px; }
+        select { font-weight: bold; color: #fff; }
         input[type="range"] { width: 100%; accent-color: #bdbdbd; }
-        input[type="file"] { font-size: 12px; max-width: 100%; color: #bdbdbd; }
-
-        .atlas-viewport {
-            width: 100%; height: 240px; overflow: auto;
-            background: #0a0a0a; border: 1px solid #4a4a4a; border-radius: 4px; touch-action: none;
-        }
+        input[type="file"] { font-size: 11px; max-width: 100%; color: #bdbdbd; }
+        .atlas-viewport { width: 100%; height: 220px; overflow: auto; background: #0a0a0a; border: 1px solid #424242; border-radius: 4px; touch-action: none; }
         canvas#atlasCanvas { display: block; image-rendering: pixelated; }
-        .hint { font-size: 11px; color: #808080; margin-bottom: 6px; line-height: 1.3; }
-        .frame-item { background: #141414; border: 1px solid #333; border-radius: 5px; padding: 8px; margin-bottom: 6px; }
-        .frame-item.active-frame { border-color: #a3a3a3; background: #222; }
-        .frame-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .hint { font-size: 10px; color: #808080; margin-bottom: 6px; line-height: 1.3; }
+        .frame-item { background: #131313; border: 1px solid #2e2e2e; border-radius: 5px; padding: 7px; margin-bottom: 6px; }
+        .frame-item.active-frame { border-color: #a3a3a3; background: #202020; }
+        .frame-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
         .frame-coords { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-        .frame-coords input { padding: 4px; font-size: 12px; text-align: center; }
-
-        .live-viewport {
-            aspect-ratio: 9 / 16;
-            height: 280px;
-            width: auto;
-            max-width: 100%;
-            background: #080808;
-            border: 1px solid #454545;
-            border-radius: 5px;
-            display: block;
-            margin: 0 auto 8px;
-        }
-        #entityPreviewCanvas {
-            background: #0d0d0d; border: 1px solid #404040; border-radius: 5px;
-            display: block; margin: 0 auto; image-rendering: pixelated;
-        }
-        .dev-footer { padding-top: 8px; border-top: 1px solid #333; }
+        .frame-coords input { padding: 4px; font-size: 11px; text-align: center; }
+        .live-viewport { aspect-ratio: 9 / 16; height: 230px; width: auto; max-width: 100%; background: #080808; border: 1px solid #404040; border-radius: 5px; display: block; margin: 0 auto 6px; }
+        #entityPreviewCanvas { background: #0d0d0d; border: 1px solid #3a3a3a; border-radius: 5px; display: block; margin: 0 auto; image-rendering: pixelated; }
+        .dev-footer { padding-top: 6px; border-top: 1px solid #2b2b2b; }
     </style>
 </head>
 <body>
@@ -137,125 +97,156 @@ window.onunhandledrejection = function(e) {
         <div>МОНЕТЫ: <span id="coins">0</span></div>
         <button class="dev-open-btn" id="openDevBtn">DEV</button>
     </div>
-
     <div id="overlay">
         <h1 id="title">2.5D RUNNER</h1>
         <p id="stats" style="color: #999;">Свайпы: Влево / Вправо / Вверх / Вниз</p>
         <button class="primary" id="startBtn">ИГРАТЬ</button>
     </div>
-
     <div id="devModal" class="hidden">
         <div class="dev-header">
-            <h2>DEV КОНФИГУРАТОР (3D)</h2>
+            <h2>DEV КОНФИГУРАТОР</h2>
             <button class="dev-open-btn" id="closeDevBtn">ЗАКРЫТЬ</button>
         </div>
-
         <div class="dev-tabs">
             <button class="tab-btn active" data-tab="tabEntities">ОБЪЕКТЫ</button>
+            <button class="tab-btn" data-tab="tabCombat">БОЙ</button>
             <button class="tab-btn" data-tab="tabWorld">МИР / 3D</button>
             <button class="tab-btn" data-tab="tabPhysics">ФИЗИКА</button>
-            <button class="tab-btn" data-tab="tabCombat">БОЙ</button>
             <button class="tab-btn" data-tab="tabSpawn">СПАВН / UI</button>
         </div>
-
         <div class="dev-body">
-            <!-- Вкладка 1: Объекты и атласы -->
             <div id="tabEntities" class="tab-pane">
-                <div class="dev-section">
-                    <h3>Выбор или создание объекта / тайла</h3>
-                    <div class="row">
-                        <select id="entitySelect" style="flex: 1;"></select>
+                <div class="dev-section" style="padding:7px;">
+                    <div class="row" style="margin-bottom:5px;">
+                        <select id="entitySelect" style="flex:1;"></select>
                         <button class="small-btn danger-btn hidden" id="deleteEntityBtn">УДАЛИТЬ</button>
                     </div>
-                    <div class="grid-2" style="margin-bottom: 6px;">
-                        <input type="text" id="newEntityName" placeholder="Имя нового объекта">
-                        <select id="newEntityKind"></select>
-                    </div>
-                    <button class="small-btn" id="createEntityBtn" style="width: 100%;">+ СОЗДАТЬ НОВЫЙ ОБЪЕКТ</button>
+                    <details class="dev-accordion" style="margin-bottom:0; padding:6px; background:#141414;">
+                        <summary>+ Создать новый объект / тайл / снаряд</summary>
+                        <div class="grid-2" style="margin-bottom:5px;">
+                            <input type="text" id="newEntityName" placeholder="Название">
+                            <select id="newEntityKind"></select>
+                        </div>
+                        <button class="small-btn" id="createEntityBtn" style="width:100%;">СОЗДАТЬ ОБЪЕКТ</button>
+                    </details>
                 </div>
 
-                <div class="dev-section">
-                    <h3>Параметры: <span id="currentEntityBadge" style="color: #fff;"></span></h3>
-                    <div class="grid-2">
-                        <div class="field"><span>Название:</span><input type="text" id="entLabel"></div>
-                        <div class="field" id="spawnWeightField"><span>Вес спавна:</span><input type="number" id="entSpawnWeight" min="0" max="1000"></div>
-                    </div>
-                    <div class="grid-2">
-                        <div class="field"><span>Масштаб (Scale):</span><input type="number" id="entScale" min="0.1" max="20" step="0.25"></div>
-                        <div class="field" style="justify-content: flex-end;">
-                            <button class="small-btn" id="syncSizeFromFrameBtn" style="height: 31px;">W×H ИЗ КАДРА</button>
-                        </div>
-                    </div>
+                <div class="subtab-bar">
+                    <button class="subtab-btn active" data-subtab="subEntParams">Параметры и Хитбокс</button>
+                    <button class="subtab-btn" data-subtab="subEntAtlas">Спрайты и Атлас</button>
+                </div>
 
-                    <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Текстура (базовый размер и смещение px):</div>
-                    <div class="grid-2">
-                        <div class="field"><span>Draw W:</span><input type="number" id="entDrawW" min="1" max="500"></div>
-                        <div class="field"><span>Draw H:</span><input type="number" id="entDrawH" min="1" max="500"></div>
-                        <div class="field"><span>Draw X:</span><input type="number" id="entDrawX" min="-300" max="300"></div>
-                        <div class="field"><span>Draw Y:</span><input type="number" id="entDrawY" min="-300" max="300"></div>
-                    </div>
-
-                    <p class="hint" id="surfaceVariationHint" style="display:none; color:#bdbdbd; background:#141414; padding:6px; border-radius:4px; border:1px solid #333;">
-                        Вариации тайлов: создайте несколько объектов этого типа (пол/стена/потолок) и задайте им «Вес спавна». 1 кадр = статичный тайл, несколько кадров = анимация.
-                    </p>
-                    <div id="enemySettingsBlock" style="display:none; margin-bottom:6px;">
-                        <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Параметры врага:</div>
+                <div id="subEntParams" class="subtab-pane">
+                    <div class="dev-section">
+                        <h3>Базовые параметры: <span id="currentEntityBadge" style="color:#fff;"></span></h3>
                         <div class="grid-2">
+                            <div class="field"><span>Название:</span><input type="text" id="entLabel"></div>
+                            <div class="field" id="spawnWeightField"><span>Вес спавна:</span><input type="number" id="entSpawnWeight" min="0" max="1000"></div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="field"><span>Масштаб (Scale):</span><input type="text" inputmode="decimal" id="entScale"></div>
+                            <div class="field" style="justify-content:flex-end;">
+                                <button class="small-btn" id="syncSizeFromFrameBtn" style="height:28px;">W×H ИЗ КАДРА</button>
+                            </div>
+                        </div>
+                        <div style="font-size:10px; color:#a3a3a3; margin:4px 0 2px;">Отрисовка (W / H / смещение X / Y):</div>
+                        <div class="grid-4">
+                            <div class="field"><span>Draw W</span><input type="number" id="entDrawW"></div>
+                            <div class="field"><span>Draw H</span><input type="number" id="entDrawH"></div>
+                            <div class="field"><span>Draw X</span><input type="number" id="entDrawX"></div>
+                            <div class="field"><span>Draw Y</span><input type="number" id="entDrawY"></div>
+                        </div>
+                        <p class="hint" id="surfaceVariationHint" style="display:none; color:#bdbdbd; background:#141414; padding:6px; border-radius:4px; border:1px solid #333; margin-bottom:0;">
+                            Вариации тайлов: создайте несколько объектов этого типа и задайте «Вес спавна». 1 кадр = статичный тайл, &gt;1 = анимация.
+                        </p>
+                    </div>
+
+                    <div class="dev-section" id="enemySettingsBlock" style="display:none;">
+                        <h3>Параметры врага</h3>
+                        <div class="grid-2" style="margin-bottom:0;">
                             <div class="field"><span>Макс. HP:</span><input type="number" id="entMaxHp" min="1" max="100"></div>
-                            <div class="field"><span>Интервал атак (сек):</span><input type="text" inputmode="decimal" id="entAttackInterval"></div>
+                            <div class="field"><span>Пауза атак (сек):</span><input type="text" inputmode="decimal" id="entAttackInterval"></div>
                             <div class="field"><span>Скорость снарядов:</span><input type="text" inputmode="decimal" id="entProjectileSpeed"></div>
                             <div class="field"><span>Награда (монеты):</span><input type="number" id="entRewardCoins" min="0" max="10000"></div>
                         </div>
-                    </div>
-                    <div id="projectileSettingsBlock" style="display:none; margin-bottom:6px;">
-                        <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Поведение снаряда:</div>
-                        <div class="field">
-                            <span>Реакция при попадании в игрока:</span>
-                            <select id="entProjBehavior">
-                                <option value="dodge">Уклонение (наносит урон игроку)</option>
-                                <option value="reflect">Отражение (отлетает во врага и сносит HP)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div id="hitboxSettingsBlock">
-                        <div style="font-size: 11px; color: #bdbdbd; margin: 6px 0 4px;">Хитбокс (размер и смещение px):</div>
-                        <div class="grid-2">
-                            <div class="field"><span>Hit W:</span><input type="number" id="entHitW" min="0" max="500"></div>
-                            <div class="field"><span>Hit H:</span><input type="number" id="entHitH" min="0" max="500"></div>
-                            <div class="field"><span>Hit X:</span><input type="number" id="entHitX" min="-300" max="300"></div>
-                            <div class="field"><span>Hit Y:</span><input type="number" id="entHitY" min="-300" max="400"></div>
+                        <div style="margin-top:8px; padding-top:6px; border-top:1px solid #282828;">
+                            <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+                                <span style="font-size:10px; color:#bdbdbd; font-weight:bold;">Паттерны атак этого врага:</span>
+                                <button class="small-btn" id="jumpToPatternsBtn">⚙ НАСТРОИТЬ</button>
+                            </div>
+                            <div id="enemyPatternsList" style="display:flex; flex-direction:column; gap:4px;"></div>
                         </div>
                     </div>
 
-                    <p class="hint" id="finalSizeHint" style="color: #d4d4d4; text-align: center;"></p>
-                    <canvas id="entityPreviewCanvas" width="180" height="180"></canvas>
+                    <div class="dev-section" id="projectileSettingsBlock" style="display:none;">
+                        <h3>Параметры и траектория снаряда</h3>
+                        <div class="grid-2">
+                            <div class="field">
+                                <span>При попадании:</span>
+                                <select id="entProjBehavior">
+                                    <option value="dodge">Уклонение (урон игроку)</option>
+                                    <option value="reflect">Отражение (урон врагу)</option>
+                                </select>
+                            </div>
+                            <div class="field"><span>Множ. скорости (x):</span><input type="text" inputmode="decimal" id="entProjSpeedMult"></div>
+                        </div>
+                        <div style="background:#131313; padding:7px; border-radius:5px; border:1px solid #2b2b2b; margin-top:4px;">
+                            <div class="row" style="justify-content:space-between; margin-bottom:5px;">
+                                <span style="font-size:10px; color:#d4d4d4; font-weight:bold;">3D-превью полёта:</span>
+                                <button class="small-btn" id="restartProjSimBtn">▶ ЗАНОВО</button>
+                            </div>
+                            <canvas id="projectilePreviewCanvas" class="live-viewport"></canvas>
+                            <div class="row" style="margin-bottom:5px;">
+                                <select id="newTrajRuleType" style="flex:1;">
+                                    <option value="tile_shift">Сдвиг по полосам каждые N тайлов</option>
+                                    <option value="wave_x">Волна / змейка по X</option>
+                                    <option value="wave_y">Прыжки / волна по высоте Y</option>
+                                    <option value="speed_ramp">Ускорение / торможение</option>
+                                </select>
+                                <button class="small-btn" id="addTrajRuleBtn">+ ПРАВИЛО</button>
+                            </div>
+                            <div id="trajRulesList"></div>
+                        </div>
+                    </div>
+
+                    <div class="dev-section" id="hitboxSettingsBlock">
+                        <h3>Хитбокс и 2D-превью</h3>
+                        <div class="grid-4">
+                            <div class="field"><span>Hit W</span><input type="number" id="entHitW"></div>
+                            <div class="field"><span>Hit H</span><input type="number" id="entHitH"></div>
+                            <div class="field"><span>Hit X</span><input type="number" id="entHitX"></div>
+                            <div class="field"><span>Hit Y</span><input type="number" id="entHitY"></div>
+                        </div>
+                        <p class="hint" id="finalSizeHint" style="color:#d4d4d4; text-align:center;"></p>
+                        <canvas id="entityPreviewCanvas" width="160" height="160"></canvas>
+                    </div>
                 </div>
 
-                <div class="dev-section">
-                    <h3>Атласы текстур и кадры анимации</h3>
-                    <div class="row">
-                        <select id="atlasFileSelect" style="flex: 1;"></select>
-                        <button class="small-btn" id="renameAtlasBtn">ИМЯ</button>
-                        <button class="small-btn danger-btn" id="deleteAtlasBtn">УДАЛ.</button>
+                <div id="subEntAtlas" class="subtab-pane hidden">
+                    <div class="dev-section">
+                        <h3>Атлас текстур</h3>
+                        <div class="row">
+                            <select id="atlasFileSelect" style="flex:1;"></select>
+                            <button class="small-btn" id="renameAtlasBtn">ИМЯ</button>
+                            <button class="small-btn danger-btn" id="deleteAtlasBtn">УДАЛ.</button>
+                        </div>
+                        <div class="row"><input type="file" id="atlasInput" accept="image/png, image/jpeg, image/webp"></div>
+                        <div class="row">
+                            <button class="small-btn active-mode" id="modeSelectBtn" style="flex:1;">ВЫБОР КАДРА</button>
+                            <button class="small-btn" id="modeDragBtn" style="flex:1;">DRAG (ДВИГАТЬ)</button>
+                        </div>
+                        <div class="row" style="margin-bottom:5px;">
+                            <span style="font-size:10px;">Зум: <strong id="zoomLabel">2.0x</strong></span>
+                            <input type="range" id="zoomSlider" min="0.5" max="10" step="0.5" value="2" style="flex:1;">
+                            <span id="atlasSizeLabel" style="font-size:10px; color:#808080;">0x0</span>
+                        </div>
+                        <div class="atlas-viewport" id="atlasViewport">
+                            <canvas id="atlasCanvas" width="256" height="256"></canvas>
+                        </div>
                     </div>
-                    <div class="row">
-                        <input type="file" id="atlasInput" accept="image/png, image/jpeg, image/webp">
-                    </div>
-                    <div class="row">
-                        <button class="small-btn active-mode" id="modeSelectBtn" style="flex: 1;">ВЫБОР ОБЛАСТИ</button>
-                        <button class="small-btn" id="modeDragBtn" style="flex: 1;">DRAG (ДВИГАТЬ)</button>
-                    </div>
-                    <div class="row">
-                        <span style="font-size: 11px;">Зум: <strong id="zoomLabel">2.0x</strong></span>
-                        <input type="range" id="zoomSlider" min="0.5" max="10" step="0.5" value="2" style="flex: 1;">
-                        <span id="atlasSizeLabel" style="font-size: 11px; color: #808080;">0x0</span>
-                    </div>
-                    <div class="atlas-viewport" id="atlasViewport">
-                        <canvas id="atlasCanvas" width="256" height="256"></canvas>
-                    </div>
-                    <div style="margin-top: 10px;">
-                        <div class="row" style="justify-content: space-between;">
-                            <span style="font-size: 12px; font-weight: bold;">Кадры объекта:</span>
+                    <div class="dev-section">
+                        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                            <h3 style="margin:0;">Кадры анимации объекта</h3>
                             <button class="small-btn" id="addFrameBtn">+ КАДР</button>
                         </div>
                         <div id="framesList"></div>
@@ -263,48 +254,108 @@ window.onunhandledrejection = function(e) {
                 </div>
             </div>
 
-            <!-- Вкладка 2: Мир / 3D (генерируется из schema.js) -->
+            <div id="tabCombat" class="tab-pane hidden">
+                <div class="subtab-bar">
+                    <button class="subtab-btn active" data-subtab="subCombatPatterns">Паттерны и 3D-тест</button>
+                    <button class="subtab-btn" data-subtab="subCombatBalance">Настройки боя и HP</button>
+                </div>
+                <div id="subCombatPatterns" class="subtab-pane">
+                    <div class="dev-section">
+                        <div class="row" style="justify-content:space-between; margin-bottom:5px;">
+                            <h3 style="margin:0;">3D-тест паттерна</h3>
+                            <button class="small-btn" data-toggle-viewport="combatViewportBox">🙈 СКРЫТЬ 3D</button>
+                        </div>
+                        <div id="combatViewportBox">
+                            <canvas id="combatPreviewCanvas" class="live-viewport"></canvas>
+                            <div class="row" style="margin-bottom:0;">
+                                <select id="previewEnemySelect" style="flex:1;"></select>
+                                <button class="small-btn" id="restartPatternSimBtn">▶ ЗАНОВО</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dev-section">
+                        <h3>Конструктор паттернов</h3>
+                        <div class="row">
+                            <select id="patternSelect" style="flex:1;"></select>
+                            <button class="small-btn danger-btn" id="deletePatternBtn">УДАЛИТЬ</button>
+                        </div>
+                        <div class="row">
+                            <input type="text" id="newPatternName" placeholder="Новый паттерн" style="flex:1;">
+                            <button class="small-btn" id="createPatternBtn">+ ПАТТЕРН</button>
+                        </div>
+                        <button class="small-btn" id="quickNewProjectileBtn" style="width:100%; margin-bottom:8px;">+ СОЗДАТЬ НОВЫЙ ПРОДЖЕКТАЙЛ</button>
+                        <div id="patternEditorFields">
+                            <div class="grid-2">
+                                <div class="field"><span>Название:</span><input type="text" id="patLabel"></div>
+                                <div class="field"><span>Вес выбора:</span><input type="number" id="patWeight" min="0" max="1000"></div>
+                            </div>
+                            <div class="field" style="margin-bottom:8px;">
+                                <span>Привязка к врагу:</span>
+                                <select id="patEnemyKey"></select>
+                            </div>
+                            <div class="row" style="justify-content:space-between;">
+                                <span style="font-size:11px;font-weight:bold;">Очередь выстрелов:</span>
+                                <button class="small-btn" id="addPatternStepBtn">+ ВЫСТРЕЛ</button>
+                            </div>
+                            <div id="patternStepsList"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="subCombatBalance" class="subtab-pane hidden">
+                    <div id="combatSettingsContainer"></div>
+                </div>
+            </div>
             <div id="tabWorld" class="tab-pane hidden">
                 <div class="dev-section">
-                    <h3>Живой 3D-вьюпорт: Коридор, Камера и Туман</h3>
-                    <canvas id="worldPreviewCanvas" class="live-viewport"></canvas>
+                    <div class="row" style="justify-content:space-between; margin-bottom:5px;">
+                        <h3 style="margin:0;">3D-превью коридора</h3>
+                        <button class="small-btn" data-toggle-viewport="worldViewportBox">🙈 СКРЫТЬ 3D</button>
+                    </div>
+                    <div id="worldViewportBox">
+                        <canvas id="worldPreviewCanvas" class="live-viewport"></canvas>
+                    </div>
                 </div>
                 <div id="worldSettingsContainer"></div>
             </div>
 
-            <!-- Вкладка 3: Физика (генерируется из schema.js) -->
             <div id="tabPhysics" class="tab-pane hidden">
                 <div id="physicsSettingsContainer"></div>
             </div>
 
-            <div id="tabCombat" class="tab-pane hidden"><div id="combatSettingsContainer"></div></div>
-            <!-- Вкладка 4: Спавн и отладка (генерируется из schema.js) -->
             <div id="tabSpawn" class="tab-pane hidden">
                 <div class="dev-section">
-                    <h3>Живой 3D-вьюпорт: Спавн, Тени и Коллизия</h3>
-                    <canvas id="spawnPreviewCanvas" class="live-viewport"></canvas>
+                    <div class="row" style="justify-content:space-between; margin-bottom:5px;">
+                        <h3 style="margin:0;">3D-превью спавна</h3>
+                        <button class="small-btn" data-toggle-viewport="spawnViewportBox">🙈 СКРЫТЬ 3D</button>
+                    </div>
+                    <div id="spawnViewportBox">
+                        <canvas id="spawnPreviewCanvas" class="live-viewport"></canvas>
+                    </div>
                 </div>
                 <div id="spawnSettingsContainer"></div>
-                <div class="dev-section">
-                    <h3>Анимация и хитбоксы</h3>
+                <details class="dev-accordion" open>
+                    <summary>Анимация, хитбоксы и сброс данных</summary>
                     <div class="grid-2">
                         <div class="field"><span>FPS анимации:</span><input type="number" id="cfgFps" min="1" max="60"></div>
-                        <div class="field" style="justify-content: center;">
-                            <label style="font-size: 12px; display: flex; align-items: center; gap: 6px; margin-top: 12px;">
+                        <div class="field" style="justify-content:center;">
+                            <label style="font-size:11px; display:flex; align-items:center; gap:6px; margin-top:10px;">
                                 <input type="checkbox" id="cfgShowHitboxes"> Хитбоксы в игре
                             </label>
                         </div>
                     </div>
-                    <div class="row" style="margin-top: 8px; margin-bottom: 0;">
-                        <button class="small-btn danger-btn" id="resetProgressBtn" style="flex: 1;">СБРОС SAVE.JSON</button>
-                        <button class="small-btn danger-btn" id="resetConfigBtn" style="flex: 1;">СБРОС CONFIG.JSON</button>
+                    <div class="row" style="margin-top:6px; margin-bottom:0;">
+                        <button class="small-btn danger-btn" id="resetProgressBtn" style="flex:1;">СБРОС SAVE.JSON</button>
+                        <button class="small-btn danger-btn" id="resetConfigBtn" style="flex:1;">СБРОС CONFIG.JSON</button>
                     </div>
-                </div>
+                    <div class="row" style="margin-top:6px; margin-bottom:0;">
+                        <button class="small-btn" id="setDefaultConfigBtn" style="width:100%;">★ ЗАДАТЬ ТЕКУЩИЙ КОНФИГ КАК ДЕФОЛТ</button>
+                    </div>
+                </details>
             </div>
         </div>
 
         <div class="dev-footer">
-            <button class="primary" id="saveDevBtn" style="width: 100%;">СОХРАНИТЬ ВСЁ В CONFIG.JSON</button>
+            <button class="primary" id="saveDevBtn" style="width:100%;">СОХРАНИТЬ ВСЁ В CONFIG.JSON</button>
         </div>
     </div>
 

@@ -1,14 +1,19 @@
-import { state } from './state.js';
+import { state, ensureFullConfig } from './state.js';
 import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultConfig } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { AtlasFileManager } from './devAtlasManager.js';
 import { AtlasCanvasEditor } from './devAtlasCanvas.js';
 import { DevLivePreviews } from './devPreviews.js';
+import { AttackPatternEditor } from './devPatternEditor.js';
+import { ProjectileTrajectoryEditor } from './devProjectileEditor.js';
+import { initDevSubTabs, switchToSubTab } from './devUiLayout.js';
 
 let selectedEntityKey = 'player_run';
 let atlasManager = null;
 let atlasCanvas = null;
 let livePreviews = null;
+let patternEditor = null;
+let projTrajEditor = null;
 
 export function initDevMenu() {
     atlasCanvas = new AtlasCanvasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
@@ -17,6 +22,34 @@ export function initDevMenu() {
         atlasCanvas.drawPreview();
     });
     livePreviews = new DevLivePreviews();
+    patternEditor = new AttackPatternEditor({
+        onPreviewChange: (patKey, enemyKey) => {
+            livePreviews.setCombatPreviewTarget(patKey, enemyKey);
+            livePreviews.renderCombatViewport(0);
+        },
+        onJumpToProjectile: () => {
+            const newKey = `custom_projectile_${Date.now()}`;
+            state.gameConfig.entities[newKey] = createEntityTemplate('projectile', 'Новый проджектайл', true);
+            selectedEntityKey = newKey;
+            atlasCanvas.selectedFrameIndex = 0;
+            document.querySelector('.tab-btn[data-tab="tabEntities"]')?.click();
+            switchToSubTab('subEntParams');
+            populateEntitySelect();
+        }
+    });
+    patternEditor.init();
+    projTrajEditor = new ProjectileTrajectoryEditor({
+        getEntity: () => state.gameConfig?.entities?.[selectedEntityKey],
+        onChange: () => {
+            livePreviews.restartProjectileSim();
+            livePreviews.renderProjectileViewport(0);
+        },
+        onRestartPreview: () => {
+            livePreviews.restartProjectileSim();
+            livePreviews.renderProjectileViewport(0);
+        }
+    });
+    projTrajEditor.init();
 
     buildKindSelect();
     buildSchemaSections('world', 'worldSettingsContainer', () => livePreviews.renderWorldViewport());
@@ -25,6 +58,21 @@ export function initDevMenu() {
     buildSchemaSections('spawn', 'spawnSettingsContainer', () => livePreviews.renderSpawnViewport());
 
     setupTabs();
+    initDevSubTabs((subId) => {
+        if (subId === 'subEntAtlas') {
+            atlasCanvas.drawAtlas();
+            atlasCanvas.drawPreview();
+        } else if (subId === 'subEntParams') {
+            atlasCanvas.drawPreview();
+            livePreviews.renderProjectileViewport(0);
+        } else if (subId === 'subCombatPatterns' || subId === 'combatViewportBox') {
+            livePreviews.renderCombatViewport(0);
+        } else if (subId === 'worldViewportBox') {
+            livePreviews.renderWorldViewport();
+        } else if (subId === 'spawnViewportBox') {
+            livePreviews.renderSpawnViewport();
+        }
+    });
     bindEntityEvents();
     bindMiscEvents();
 }
@@ -34,6 +82,7 @@ export function refreshDevMenu() {
     atlasManager.renderSelect();
     populateEntitySelect();
     syncSchemaInputs();
+    if (patternEditor) patternEditor.refresh();
 }
 
 function buildKindSelect() {
@@ -61,9 +110,10 @@ function buildSchemaSections(groupName, containerId, onChange = null) {
     }
 
     for (const [secTitle, items] of sections.entries()) {
-        const secEl = document.createElement('div');
-        secEl.className = 'dev-section';
-        secEl.innerHTML = `<h3>${secTitle}</h3><div class="grid-2"></div>`;
+        const secEl = document.createElement('details');
+        secEl.className = 'dev-accordion';
+        secEl.open = true;
+        secEl.innerHTML = `<summary>${secTitle}</summary><div class="grid-2"></div>`;
         const grid = secEl.querySelector('.grid-2');
 
         for (const item of items) {
@@ -144,6 +194,9 @@ function setupTabs() {
                 atlasCanvas.drawPreview();
             } else if (btn.dataset.tab === 'tabWorld') {
                 livePreviews.renderWorldViewport();
+            } else if (btn.dataset.tab === 'tabCombat') {
+                if (patternEditor) patternEditor.refresh();
+                livePreviews.renderCombatViewport(0);
             } else if (btn.dataset.tab === 'tabSpawn') {
                 livePreviews.renderSpawnViewport();
             }
@@ -208,9 +261,16 @@ function loadEntityIntoForm() {
         document.getElementById('entAttackInterval').value = ent.attackInterval ?? 1.4;
         document.getElementById('entProjectileSpeed').value = ent.projectileSpeed ?? 22;
         document.getElementById('entRewardCoins').value = ent.rewardCoins ?? 10;
+        renderEnemyPatternsCheckboxes(selectedEntityKey, ent);
     }
     if (ent.kind === 'projectile') {
         document.getElementById('entProjBehavior').value = ent.projBehavior || 'dodge';
+        document.getElementById('entProjSpeedMult').value = ent.speedMult ?? 1;
+        if (projTrajEditor) projTrajEditor.render();
+        if (livePreviews) {
+            livePreviews.setProjectilePreviewTarget(selectedEntityKey);
+            livePreviews.renderProjectileViewport(0);
+        }
     }
     const surfaceHint = document.getElementById('surfaceVariationHint');
     if (surfaceHint) surfaceHint.style.display = meta.isSurface ? 'block' : 'none';
@@ -295,8 +355,13 @@ function bindEntityEvents() {
         ['entMaxHp', 'maxHp', 'int'],
         ['entAttackInterval', 'attackInterval', 'float'],
         ['entProjectileSpeed', 'projectileSpeed', 'float'],
-        ['entRewardCoins', 'rewardCoins', 'int']
+        ['entRewardCoins', 'rewardCoins', 'int'],
+        ['entProjSpeedMult', 'speedMult', 'float']
     ];
+    document.getElementById('jumpToPatternsBtn')?.addEventListener('click', () => {
+        document.querySelector('.tab-btn[data-tab="tabCombat"]')?.click();
+        switchToSubTab('subCombatPatterns');
+    });
     document.getElementById('entProjBehavior').addEventListener('change', e => {
         const ent = state.gameConfig.entities[selectedEntityKey];
         if (ent) ent.projBehavior = e.target.value;
@@ -378,8 +443,9 @@ function bindMiscEvents() {
 
     bindTwoStepReset('resetConfigBtn', 'СБРОС CONFIG.JSON', async () => {
         const keepAtlas = state.gameConfig?.atlasFile || '';
-        const fresh = buildDefaultConfig();
-        fresh.atlasFile = keepAtlas;
+        let customDef = null; try { customDef = await ProjectStorage.readDefaultConfig(); } catch (_) {}
+        const fresh = ensureFullConfig(customDef || buildDefaultConfig());
+        if (!fresh.atlasFile) fresh.atlasFile = keepAtlas;
         state.gameConfig = fresh;
         state.textureRevision++;
         await ProjectStorage.writeConfig(state.gameConfig);
@@ -387,4 +453,38 @@ function bindMiscEvents() {
         livePreviews.renderWorldViewport();
         livePreviews.renderSpawnViewport();
     });
+
+    bindTwoStepReset('setDefaultConfigBtn', '★ ЗАДАТЬ ТЕКУЩИЙ КОНФИГ КАК ДЕФОЛТ', async () => {
+        await ProjectStorage.writeConfig(state.gameConfig);
+        await ProjectStorage.writeDefaultConfig(state.gameConfig);
+    });
+}
+
+function renderEnemyPatternsCheckboxes(enemyKey, ent) {
+    const box = document.getElementById('enemyPatternsList');
+    if (!box) return;
+    const patterns = state.gameConfig?.attackPatterns || {};
+    const keys = Object.keys(patterns);
+    if (keys.length === 0) {
+        box.innerHTML = '<span class="hint" style="margin:0;">Паттерны ещё не созданы (вкладка БОЙ)</span>';
+        return;
+    }
+    if (!Array.isArray(ent.patternKeys)) {
+        ent.patternKeys = keys.filter(k => !patterns[k].enemyKey || patterns[k].enemyKey === enemyKey);
+    }
+    box.innerHTML = '';
+    for (const pKey of keys) {
+        const pat = patterns[pKey];
+        const row = document.createElement('label');
+        row.style.cssText = 'display:flex; align-items:center; gap:6px; font-size:11px; color:#e5e5e5; background:#131313; padding:5px 7px; border-radius:4px; border:1px solid #2b2b2b; cursor:pointer;';
+        const checked = ent.patternKeys.includes(pKey);
+        row.innerHTML = `<input type="checkbox" ${checked ? 'checked' : ''}> <span>${pat.label || pKey}</span>`;
+        row.querySelector('input').addEventListener('change', (e) => {
+            const set = new Set(ent.patternKeys || []);
+            if (e.target.checked) set.add(pKey);
+            else set.delete(pKey);
+            ent.patternKeys = Array.from(set);
+        });
+        box.appendChild(row);
+    }
 }

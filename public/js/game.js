@@ -186,7 +186,7 @@ function getPlayerStateKey() {
     return 'player_run';
 }
 
-function checkCollision(pX, pY, pEnt, oX, oEnt) {
+function checkCollision(pX, pY, pEnt, oX, oEnt, oY = 0) {
     const meta = ENTITY_KINDS[oEnt?.kind];
     if (!pEnt || !oEnt || !meta?.hasHitbox || oEnt.hitW <= 0 || oEnt.hitH <= 0) return false;
 
@@ -202,7 +202,7 @@ function checkCollision(pX, pY, pEnt, oX, oEnt) {
     const oCenterX = oX + (oEnt.hitX || 0) * oScale;
     const oLeft = oCenterX - (oEnt.hitW * oScale) / 2;
     const oRight = oCenterX + (oEnt.hitW * oScale) / 2;
-    const oBottom = (oEnt.hitY || 0) * oScale;
+    const oBottom = oY + (oEnt.hitY || 0) * oScale;
     const oTop = oBottom + oEnt.hitH * oScale;
 
     return pLeft < oRight && pRight > oLeft && pBottom < oTop && pTop > oBottom;

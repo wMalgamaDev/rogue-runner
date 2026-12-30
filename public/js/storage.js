@@ -12,6 +12,17 @@ export const ProjectStorage = {
     async loadConfig() {
         return (await fetch('/api/config')).json();
     },
+    async readDefaultConfig() {
+        const res = await fetch('/api/default-config');
+        return res.json();
+    },
+    async writeDefaultConfig(cfg) {
+        await fetch('/api/set-default-config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cfg)
+        });
+    },
     async writeConfig(cfg) {
         await fetch('/api/config', {
             method: 'POST',

@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { buildDefaultGroup } from './schema.js';
+import { initProjectileMotion, stepProjectileMotion } from './projectileMotion.js';
 
 function rollNextEncounterDelay() {
     const cCfg = state.gameConfig?.combat || buildDefaultGroup('combat');
@@ -15,6 +16,7 @@ export function resetCombatState() {
     state.combat = {
         active: false,
         stopped: false,
+        currentRunSpeed: state.speed,
         timer: 0,
         nextDelay: rollNextEncounterDelay(),
         enemyKey: null,
@@ -22,26 +24,39 @@ export function resetCombatState() {
         enemyHp: 0,
         enemyMaxHp: 1,
         attackTimer: 0,
+        activePattern: null,
+        patternStepIdx: 0,
         projectiles: []
     };
 }
 
-function pickWeighted(entries) {
-    const valid = entries.filter(([, ent]) => (ent.spawnWeight || 0) > 0);
+function pickWeighted(entries, weightKey = 'spawnWeight') {
+    const valid = entries.filter(([, item]) => (item[weightKey] || 0) > 0);
     if (valid.length === 0) return null;
-    const total = valid.reduce((sum, [, ent]) => sum + ent.spawnWeight, 0);
+    const total = valid.reduce((sum, [, item]) => sum + item[weightKey], 0);
     let roll = Math.random() * total;
-    for (const [key, ent] of valid) {
-        roll -= ent.spawnWeight;
-        if (roll <= 0) return { key, ent };
+    for (const [key, item] of valid) {
+        roll -= item[weightKey];
+        if (roll <= 0) return { key, item };
     }
-    const [lastKey, lastEnt] = valid[valid.length - 1];
-    return { key: lastKey, ent: lastEnt };
+    const [lastKey, lastItem] = valid[valid.length - 1];
+    return { key: lastKey, item: lastItem };
 }
 
 function getLanes() {
     const count = (state.gameConfig?.world || buildDefaultGroup('world')).laneCount || 3;
     return count === 5 ? [-2, -1, 0, 1, 2] : [-1, 0, 1];
+}
+
+function resolveLane(rawLane) {
+    const lanes = getLanes();
+    const maxLane = Math.floor(lanes.length / 2);
+    if (rawLane === 'random' || rawLane === undefined || rawLane === null) {
+        return lanes[Math.floor(Math.random() * lanes.length)];
+    }
+    const num = Number(rawLane);
+    if (!Number.isFinite(num)) return 0;
+    return Math.max(-maxLane, Math.min(maxLane, Math.round(num)));
 }
 
 export function isSpawningBlockedByEnemy() {
@@ -67,7 +82,7 @@ export function startEnemyEncounter() {
     const wCfg = cfg.world || buildDefaultGroup('world');
 
     const enemies = Object.entries(cfg.entities).filter(([, e]) => e.kind === 'enemy');
-    const picked = pickWeighted(enemies);
+    const picked = pickWeighted(enemies, 'spawnWeight');
     if (!picked) return false;
 
     const tileD = Math.max(1, Number(wCfg.tileDepth) || 140);
@@ -80,37 +95,102 @@ export function startEnemyEncounter() {
         state.objects = state.objects.filter(o => Math.abs(spawnZ - o.z) > safeDist);
     }
 
-    const maxHp = Math.max(1, Math.round(picked.ent.maxHp || 3));
+    const maxHp = Math.max(1, Math.round(picked.item.maxHp || 3));
     state.combat.active = true;
     state.combat.stopped = false;
     state.combat.enemyKey = picked.key;
     state.combat.enemyZ = spawnZ;
     state.combat.enemyHp = maxHp;
     state.combat.enemyMaxHp = maxHp;
-    state.combat.attackTimer = 0.7;
+    state.combat.attackTimer = 0.5;
+    state.combat.activePattern = null;
+    state.combat.patternStepIdx = 0;
     state.combat.projectiles = [];
     return true;
 }
 
-function spawnEnemyProjectile() {
+function fireSingleProjectile(projKey, rawLane) {
     const cfg = state.gameConfig;
     const projectiles = Object.entries(cfg.entities).filter(([, e]) => e.kind === 'projectile');
-    const picked = pickWeighted(projectiles);
-    if (!picked) return;
+    if (projectiles.length === 0) return;
 
-    const lanes = getLanes();
-    const lane = lanes[Math.floor(Math.random() * lanes.length)];
+    let chosenKey = projKey;
+    let chosenEnt = cfg.entities[chosenKey];
+    if (!chosenEnt || chosenEnt.kind !== 'projectile') {
+        const fallback = pickWeighted(projectiles, 'spawnWeight');
+        if (!fallback) return;
+        chosenKey = fallback.key;
+        chosenEnt = fallback.item;
+    }
+
     const enemyEnt = cfg.entities[state.combat.enemyKey];
-    const baseProjSpeed = Number(enemyEnt?.projectileSpeed) || 22;
+    const baseSpeed = Number(enemyEnt?.projectileSpeed) || 22;
+    const speedMult = Number.isFinite(Number(chosenEnt.speedMult)) ? Number(chosenEnt.speedMult) : 1;
 
-    state.combat.projectiles.push({
-        entityKey: picked.key,
-        behavior: picked.ent.projBehavior || 'dodge',
+    const lane = resolveLane(rawLane);
+    const proj = {
+        entityKey: chosenKey,
+        behavior: chosenEnt.projBehavior || 'dodge',
         lane,
+        x: lane * (cfg.world?.laneWidth || 140),
+        y: 0,
         z: state.combat.enemyZ - 40,
-        speed: baseProjSpeed,
+        speed: baseSpeed * speedMult,
         reflected: false
+    };
+    initProjectileMotion(proj, cfg.world?.laneWidth || 140);
+    state.combat.projectiles.push(proj);
+}
+
+function startNextPattern(enemyKey, enemyEnt) {
+    const patternsMap = state.gameConfig?.attackPatterns || {};
+    const assigned = Array.isArray(enemyEnt?.patternKeys) && enemyEnt.patternKeys.length > 0
+        ? new Set(enemyEnt.patternKeys)
+        : null;
+    const matching = Object.entries(patternsMap).filter(([pKey, p]) => {
+        if (!Array.isArray(p.steps) || p.steps.length === 0) return false;
+        if (assigned) return assigned.has(pKey);
+        return !p.enemyKey || p.enemyKey === enemyKey;
     });
+    const picked = pickWeighted(matching, 'weight');
+    if (!picked) {
+        fireSingleProjectile(null, 'random');
+        state.combat.attackTimer = Math.max(0.25, Number(enemyEnt.attackInterval) || 1.4);
+        return;
+    }
+    state.combat.activePattern = picked.item;
+    state.combat.patternStepIdx = 0;
+    state.combat.attackTimer = Math.max(0, Number(picked.item.steps[0].delay) || 0);
+}
+
+function stepEnemyAttacks(dt, enemyEnt) {
+    const combat = state.combat;
+    combat.attackTimer -= dt;
+    if (combat.attackTimer > 0) return;
+
+    if (!combat.activePattern) {
+        startNextPattern(combat.enemyKey, enemyEnt);
+        if (!combat.activePattern || combat.attackTimer > 0) return;
+    }
+
+    const steps = combat.activePattern.steps;
+    let guard = 0;
+    while (combat.activePattern && combat.attackTimer <= 0 && guard < 16) {
+        guard++;
+        const stepObj = steps[combat.patternStepIdx];
+        if (stepObj) {
+            fireSingleProjectile(stepObj.projectileKey, stepObj.lane);
+        }
+        combat.patternStepIdx++;
+        if (combat.patternStepIdx >= steps.length) {
+            combat.activePattern = null;
+            combat.patternStepIdx = 0;
+            combat.attackTimer = Math.max(0.2, Number(enemyEnt.attackInterval) || 1.4);
+            break;
+        } else {
+            combat.attackTimer += Math.max(0, Number(steps[combat.patternStepIdx].delay) || 0);
+        }
+    }
 }
 
 export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, onGameOver, onScoreAdd }) {
@@ -148,25 +228,18 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
         const smooth = Math.max(0.02, Math.min(1, Number(cCfg.stopSmoothness ?? 0.15)));
         const brakeZone = Math.max(tileD * 2, state.speed / smooth);
         const factor = distLeft < brakeZone ? Math.max(0.05, distLeft / brakeZone) : 1;
-        const moveStep = state.speed * factor * step;
-
-        state.combat.currentRunSpeed = state.speed * factor;
-        combat.enemyZ -= moveStep;
+        combat.currentRunSpeed = state.speed * factor;
+        combat.enemyZ -= state.speed * factor * step;
 
         if (combat.enemyZ <= stopZ + 2) {
             combat.enemyZ = stopZ;
             combat.stopped = true;
-            state.combat.currentRunSpeed = 0;
+            combat.currentRunSpeed = 0;
         }
         return;
     }
 
-    const atkInterval = Math.max(0.25, Number(enemyEnt.attackInterval) || 1.4);
-    combat.attackTimer -= dt;
-    if (combat.attackTimer <= 0) {
-        spawnEnemyProjectile();
-        combat.attackTimer = atkInterval;
-    }
+    stepEnemyAttacks(dt, enemyEnt);
 
     const reflectMult = Math.max(0.5, Number(cCfg.reflectSpeedMult) || 1.5);
     const colDepth = sCfg.collisionDepth || 25;
@@ -180,11 +253,11 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
         }
 
         if (!proj.reflected) {
-            proj.z -= proj.speed * step;
-
+            stepProjectileMotion(proj, projEnt, dt, step, wCfg, player.x);
             if (proj.z < player.z + colDepth && proj.z > player.z - colDepth) {
-                const projX = proj.lane * wCfg.laneWidth;
-                if (checkCollisionFn(player.x, player.y, playerEnt, projX, projEnt)) {
+                const projX = typeof proj.x === 'number' ? proj.x : proj.lane * wCfg.laneWidth;
+                const projY = typeof proj.y === 'number' ? proj.y : 0;
+                if (checkCollisionFn(player.x, player.y, playerEnt, projX, projEnt, projY)) {
                     if (proj.behavior === 'reflect') {
                         proj.reflected = true;
                         proj.z = player.z + colDepth + 5;
@@ -198,10 +271,7 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
                     }
                 }
             }
-
-            if (proj.z < -100) {
-                combat.projectiles.splice(i, 1);
-            }
+            if (proj.z < -100) combat.projectiles.splice(i, 1);
         } else {
             proj.z += proj.speed * reflectMult * step;
             if (proj.z >= combat.enemyZ - 20) {
@@ -248,8 +318,8 @@ export function appendCombatRenderItems(renderItems) {
     for (const proj of combat.projectiles) {
         renderItems.push({
             entityKey: proj.entityKey,
-            x: proj.lane * wCfg.laneWidth,
-            y: 0,
+            x: typeof proj.x === 'number' ? proj.x : proj.lane * wCfg.laneWidth,
+            y: typeof proj.y === 'number' ? proj.y : 0,
             z: proj.z,
             hasShadow: true,
             shadowRadius: 20,

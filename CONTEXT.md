@@ -31,7 +31,8 @@
     ├── CONTEXT.md                 # Этот файл контекста проекта
     ├── data/
     │   ├── save.json              # Прогресс игрока: { highScore, coins, runs }
-    │   └── config.json            # Полный конфиг (world, physics, combat, spawn, entities)
+    │   ├── config.json            # Активный конфиг (world, physics, combat, spawn, entities, attackPatterns)
+    │   └── default_config.json    # Пользовательский эталон дефолтного конфига (задаётся из Dev-меню)
     ├── atlases/                   # Загруженные PNG/JPG/WEBP атласы текстур
     └── public/
         ├── index.html             # Портретный мобильный контейнер (9:16), HUD (+FPS), 5-вкладочное Dev-меню + importmap
@@ -42,17 +43,22 @@
             ├── threeTextures.js   # Нарезка пиксельных CanvasTexture (NearestFilter, 64x64 repeat) и фоллбэков
             ├── surfaceAtlas.js    # Кэшируемая генерация вариаций тайлов коридора (статичных, анимированных и фоллбэков)
             ├── renderer3d.js      # Класс TunnelRenderer: 3D-коридор, туман, камера, биллборды, 3D-хитбоксы, полоски HP
-            ├── combat.js          # Боевая система: встречи с врагами, плавная остановка, снаряды (уклонение/отражение)
+            ├── projectileMotion.js # Data-Driven расчёт траекторий снарядов (сдвиг по тайлам, зигзаг, волны X/Y, ускорение)
+            ├── combat.js          # Боевая система: встречи с врагами, плавная остановка, исполнение паттернов атак
             ├── game.js            # Игровой цикл (deltaTime), физика, свайпы/клавиатура, спавн по весам, AABB-коллизии
             ├── devAtlasManager.js # Загрузка, переименование и удаление файлов атласов на сервере
             ├── devAtlasCanvas.js  # 2D-редактор кадров на атласе (Zoom, Drag/Select) и 2D-превью хитбокса
-            ├── devPreviews.js     # Живые портретные 3D-вьюпорты во вкладках МИР/3D и СПАВН/UI (с выгрузкой WebGL)
-            ├── devMenu.js         # Автогенерация 5 вкладок из schema.js, редактор сущностей/врагов/снарядов, 2-шаговый сброс
+            ├── devPreviews.js     # Живые портретные 3D-вьюпорты во вкладках МИР/3D, БОЙ и СПАВН/UI (с выгрузкой WebGL)
+            ├── devPatternEditor.js # Конструктор паттернов атак (очередь выстрелов, задержки, полосы) и переход к созданию проджектайлов
+            ├── devProjectileEditor.js # Конструктор правил траекторий снарядов и 3D-вьюпорт их полёта во вкладке ОБЪЕКТЫ
+            ├── devUiLayout.js     # Управление подвкладками (сегментными переключателями) и сворачиванием 3D-вьюпортов в Dev-меню
+            ├── devMenu.js         # Автогенерация 5 вкладок и аккордеонов из schema.js, редактор сущностей/врагов/снарядов, 2-шаговый сброс
             └── main.js            # Точка входа, ресайз по #appShell, загрузка save/config/atlases
 
 ## 4. Серверные API эндпоинты (`server.js`)
 * `GET /api/save`, `POST /api/save` — чтение/запись `data/save.json`.
 * `GET /api/config`, `POST /api/config` — чтение/запись `data/config.json` с авто-дополнением полей из `schema.js`.
+* `GET /api/default-config`, `POST /api/set-default-config` — чтение/запись пользовательского эталона `data/default_config.json`.
 * `GET /api/atlases` — список изображений в `atlases/`.
 * `POST /api/upload-atlas` — загрузка Base64 `{ filename, dataUrl }` в `atlases/`.
 * `POST /api/rename-atlas` — переименование `{ oldName, newName }` в `atlases/`.

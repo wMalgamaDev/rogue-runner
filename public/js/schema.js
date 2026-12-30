@@ -158,7 +158,7 @@ export function createEntityTemplate(kind, label, custom = true, overrides = {})
         hitX: meta.defaultHit.x,
         hitY: meta.defaultHit.y,
         frames: [],
-        ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge' } : {}),
+        ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge', speedMult: 1, trajRules: [] } : {}),
         ...overrides
     };
 }
@@ -180,6 +180,28 @@ export function buildDefaultConfig() {
         physics: buildDefaultGroup('physics'),
         spawn: buildDefaultGroup('spawn'),
         combat: buildDefaultGroup('combat'),
+        attackPatterns: {
+            pattern_wave_reflect: {
+                label: 'Волна + Сфера отражения',
+                enemyKey: '',
+                weight: 50,
+                steps: [
+                    { delay: 0.2, lane: -1, projectileKey: 'proj_low' },
+                    { delay: 0.35, lane: 1, projectileKey: 'proj_high' },
+                    { delay: 0.45, lane: 0, projectileKey: 'proj_reflect' }
+                ]
+            },
+            pattern_volley: {
+                label: 'Двойной залп по бокам',
+                enemyKey: '',
+                weight: 40,
+                steps: [
+                    { delay: 0.2, lane: -1, projectileKey: 'proj_low' },
+                    { delay: 0, lane: 1, projectileKey: 'proj_low' },
+                    { delay: 0.6, lane: 'random', projectileKey: 'proj_reflect' }
+                ]
+            }
+        },
         entities: {
             player_run: createEntityTemplate('player', 'Игрок: Бег (run)', false),
             player_jump: createEntityTemplate('player', 'Игрок: Прыжок (jump)', false, { hitH: 85 }),
