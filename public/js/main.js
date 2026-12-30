@@ -3,14 +3,16 @@ import { ProjectStorage } from './storage.js';
 import { initGameEngine, resizeGameCanvas } from './game.js';
 import { initDevMenu, refreshDevMenu } from './devMenu.js';
 
+const appShell = document.getElementById('appShell');
 const canvas = document.getElementById('gameCanvas');
 const highScoreEl = document.getElementById('highscore');
 const coinsEl = document.getElementById('coins');
 const startBtn = document.getElementById('startBtn');
 
 function handleResize() {
-    state.width = window.innerWidth;
-    state.height = window.innerHeight;
+    const rect = appShell ? appShell.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+    state.width = Math.max(1, Math.floor(rect.width));
+    state.height = Math.max(1, Math.floor(rect.height));
     resizeGameCanvas();
 }
 

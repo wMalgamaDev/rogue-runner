@@ -81,22 +81,34 @@ function buildSchemaSections(groupName, containerId, onChange = null) {
             } else if (item.type === 'color') {
                 field.innerHTML = `<span>${item.label}:</span><input type="color" id="${inputId}">`;
             } else {
-                field.innerHTML = `<span>${item.label}:</span><input type="number" id="${inputId}" min="${item.min}" max="${item.max}" step="${item.step}">`;
+                field.innerHTML = `<span>${item.label}:</span><input type="text" inputmode="decimal" id="${inputId}">`;
             }
 
             grid.appendChild(field);
 
             const el = field.querySelector('input, select');
-            el.addEventListener(item.type === 'checkbox' ? 'change' : 'input', () => {
+            const applyValue = (finalize = false) => {
                 let val;
                 if (item.type === 'checkbox') val = el.checked;
                 else if (item.type === 'color') val = el.value;
                 else if (item.type === 'select') val = isNaN(Number(el.value)) ? el.value : Number(el.value);
-                else val = parseFloat(el.value) || 0;
+                else {
+                    const raw = String(el.value).trim().replace(',', '.');
+                    if (!finalize && (raw === '' || raw === '-' || raw === '.' || raw === '-.')) return;
+                    const parsed = parseFloat(raw);
+                    val = Number.isNaN(parsed) ? (item.default ?? 0) : parsed;
+                    if (finalize) el.value = val;
+                }
 
                 state.gameConfig[groupName][item.key] = val;
                 if (onChange) onChange();
-            });
+            };
+
+            el.addEventListener(item.type === 'checkbox' ? 'change' : 'input', () => applyValue(false));
+            if (item.type === 'number') {
+                el.addEventListener('change', () => applyValue(true));
+                el.addEventListener('blur', () => applyValue(true));
+            }
         }
         container.appendChild(secEl);
     }
@@ -278,7 +290,8 @@ function bindEntityEvents() {
                 const opt = sel.querySelector(`option[value="${selectedEntityKey}"]`);
                 if (opt) opt.textContent = `[${ENTITY_KINDS[ent.kind]?.badge}] ${v}`;
             } else if (type === 'float') {
-                ent[prop] = Math.max(0.1, parseFloat(v) || 1);
+                const parsed = parseFloat(String(v).replace(',', '.'));
+                ent[prop] = Number.isNaN(parsed) ? 1 : parsed;
             } else {
                 ent[prop] = parseInt(v, 10) || 0;
             }

@@ -68,12 +68,12 @@ export const ENTITY_KINDS = {
 
 export const SETTINGS_SCHEMA = {
     world: [
-        { section: 'Камера и 3D-перспектива', key: 'fov', label: 'Угол обзора (FOV °)', type: 'number', min: 20, max: 120, step: 2, default: 68 },
-        { section: 'Камера и 3D-перспектива', key: 'camHeight', label: 'Высота камеры (px)', type: 'number', min: 40, max: 800, step: 10, default: 190 },
-        { section: 'Камера и 3D-перспектива', key: 'camZOffset', label: 'Дистанция камеры от игрока', type: 'number', min: 150, max: 1400, step: 10, default: 480 },
-        { section: 'Камера и 3D-перспектива', key: 'camPitch', label: 'Наклон X (Pitch °)', type: 'number', min: -65, max: 65, step: 1, default: 8 },
-        { section: 'Камера и 3D-перспектива', key: 'camYaw', label: 'Поворот Y (Yaw °)', type: 'number', min: -65, max: 65, step: 1, default: 0 },
-        { section: 'Камера и 3D-перспектива', key: 'camRoll', label: 'Крен Z (Roll °)', type: 'number', min: -45, max: 45, step: 1, default: 0 },
+        { section: 'Камера и 3D-перспектива', key: 'fov', label: 'Угол обзора (FOV °)', type: 'number', min: 10, max: 170, step: 2, default: 68 },
+        { section: 'Камера и 3D-перспектива', key: 'camHeight', label: 'Высота камеры (px)', type: 'number', min: -500, max: 3000, step: 10, default: 190 },
+        { section: 'Камера и 3D-перспектива', key: 'camZOffset', label: 'Дистанция камеры от игрока', type: 'number', min: -1000, max: 3000, step: 10, default: 480 },
+        { section: 'Камера и 3D-перспектива', key: 'camPitch', label: 'Наклон X (Pitch °)', type: 'number', min: -180, max: 180, step: 1, default: 8 },
+        { section: 'Камера и 3D-перспектива', key: 'camYaw', label: 'Поворот Y (Yaw °)', type: 'number', min: -180, max: 180, step: 1, default: 0 },
+        { section: 'Камера и 3D-перспектива', key: 'camRoll', label: 'Крен Z (Roll °)', type: 'number', min: -180, max: 180, step: 1, default: 0 },
         { section: 'Геометрия коридора и цвета', key: 'maxZ', label: 'Дальность прорисовки (MAX_Z)', type: 'number', min: 500, max: 5000, step: 100, default: 2200 },
         { section: 'Геометрия коридора и цвета', key: 'fogNear', label: 'Начало тумана (px)', type: 'number', min: 0, max: 3000, step: 50, default: 600 },
         { section: 'Геометрия коридора и цвета', key: 'laneWidth', label: 'Ширина полосы (px)', type: 'number', min: 60, max: 300, step: 5, default: 140 },

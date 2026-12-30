@@ -66,10 +66,10 @@ export class TunnelRenderer {
     updateCorridor(wCfg, worldDistance, animTime) {
         const lanes = wCfg.laneCount || 3;
         const roadW = wCfg.laneWidth * lanes;
-        const wallH = Math.max(60, wCfg.wallHeight || 280);
-        const depth = (wCfg.maxZ || 2200) + 600;
-        const tileD = Math.max(20, wCfg.tileDepth || 140);
-        const tileW = Math.max(20, wCfg.laneWidth || 140);
+        const wallH = Math.max(1, wCfg.wallHeight || 420);
+        const depth = Math.max(100, (wCfg.maxZ || 2200) + 600);
+        const tileD = Math.max(1, wCfg.tileDepth || 140);
+        const tileW = Math.max(1, wCfg.laneWidth || 140);
         // Коридор тянется от +400 (позади камеры) до -maxZ (вглубь экрана)
         const centerZ = 400 - depth / 2;
 
@@ -153,20 +153,22 @@ export class TunnelRenderer {
         const yaw = (wCfg.camYaw ?? 0) * DEG2RAD;
         const roll = (wCfg.camRoll ?? 0) * DEG2RAD;
 
-        const arm = Math.max(150, wCfg.camZOffset || 480);
-        const baseY = wCfg.camHeight < 10 ? 230 : (wCfg.camHeight || 230);
+        const arm = Number.isFinite(wCfg.camZOffset) ? wCfg.camZOffset : 480;
+        const baseY = Number.isFinite(wCfg.camHeight) ? wCfg.camHeight : 190;
 
         // В Three.js взгляд вдаль — это -Z, поэтому игрок на -playerDistZ
         const player3dZ = -playerDistZ;
         const targetX = 0;
-        const targetY = 55;
         const targetZ = player3dZ - 35;
 
-        // Камера позади игрока (+Z от цели) и выше
-        const px = targetX + Math.sin(yaw) * Math.cos(pitch) * arm;
-        const maxCamY = wCfg.showCeiling !== false ? Math.max(60, (wCfg.wallHeight || 420) - 35) : 2000;
-        const py = Math.min(maxCamY, Math.max(25, baseY + Math.sin(pitch) * arm * 0.7));
-        const pz = targetZ + Math.cos(yaw) * Math.cos(pitch) * arm;
+        // Позиция камеры на сферической орбите вокруг цели: угол pitch и yaw не зависят от дистанции arm
+        const horizDist = Math.cos(pitch) * arm;
+        const px = targetX + Math.sin(yaw) * horizDist;
+        const pz = targetZ + Math.cos(yaw) * horizDist;
+
+        const py = baseY;
+        // Высота точки прицеливания подстраивается под pitch и arm, сохраняя постоянный угол наклона
+        const targetY = py - Math.sin(pitch) * arm;
 
         this.camera.position.set(px, py, pz);
         this.camera.up.set(Math.sin(roll), Math.cos(roll), 0);

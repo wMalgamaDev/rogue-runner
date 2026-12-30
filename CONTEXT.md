@@ -30,7 +30,7 @@
     │   └── config.json            # Полный конфиг (world, physics, spawn, entities)
     ├── atlases/                   # Загруженные PNG/JPG/WEBP атласы текстур
     └── public/
-        ├── index.html             # Каркас HUD и 4-вкладочного Dev-меню (серый UI) + importmap + window.onerror
+        ├── index.html             # Портретный мобильный контейнер (9:16), HUD, 4-вкладочное Dev-меню + importmap + window.onerror
         └── js/
             ├── schema.js          # ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ: ENTITY_KINDS, SETTINGS_SCHEMA, дефолты
             ├── storage.js         # REST API клиент (/api/save, /api/config, /api/atlases...)

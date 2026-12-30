@@ -1,835 +1,405 @@
-==> public/js/schema.js <==
-// public/js/schema.js
+==> public/js/devMenu.js <==
+import { state } from './state.js';
+import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultGroup } from './schema.js';
+import { ProjectStorage } from './storage.js';
+import { AtlasFileManager } from './devAtlasManager.js';
+import { AtlasCanvasEditor } from './devAtlasCanvas.js';
+import { DevLivePreviews } from './devPreviews.js';
 
-export const ENTITY_KINDS = {
-    player: {
-        badge: 'ИГРОК',
-        optionLabel: null,
-        isSurface: false,
-        hasHitbox: true,
-        hasSpawnWeight: false,
-        defaultSize: { w: 80, h: 105 },
-        defaultHit: { w: 45, h: 90, x: 0, y: 0 }
-    },
-    obstacle: {
-        badge: 'ПРЕПЯТСТВИЕ',
-        optionLabel: 'Препятствие (урон)',
-        isSurface: false,
-        hasHitbox: true,
-        hasSpawnWeight: true,
-        defaultSize: { w: 90, h: 80 },
-        defaultHit: { w: 70, h: 65, x: 0, y: 0 }
-    },
-    floor: {
-        badge: 'ТАЙЛ ПОЛА',
-        optionLabel: 'Тайл пола',
-        isSurface: true,
-        hasHitbox: false,
-        hasSpawnWeight: true,
-        defaultSize: { w: 140, h: 140 },
-        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
-    },
-    wall: {
-        badge: 'ТАЙЛ СТЕНЫ',
-        optionLabel: 'Тайл стены',
-        isSurface: true,
-        hasHitbox: false,
-        hasSpawnWeight: true,
-        defaultSize: { w: 140, h: 140 },
-        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
-    },
-    ceiling: {
-        badge: 'ТАЙЛ ПОТОЛКА',
-        optionLabel: 'Тайл потолка',
-        isSurface: true,
-        hasHitbox: false,
-        hasSpawnWeight: true,
-        defaultSize: { w: 140, h: 140 },
-        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
-    },
-    coin: {
-        badge: 'БОНУС',
-        optionLabel: 'Монета / Бонус',
-        isSurface: false,
-        hasHitbox: true,
-        hasSpawnWeight: true,
-        defaultSize: { w: 50, h: 50 },
-        defaultHit: { w: 55, h: 55, x: 0, y: 25 }
-    },
-    decor: {
-        badge: 'ДЕКОР',
-        optionLabel: 'Декор (без урона)',
-        isSurface: false,
-        hasHitbox: false,
-        hasSpawnWeight: true,
-        defaultSize: { w: 80, h: 80 },
-        defaultHit: { w: 0, h: 0, x: 0, y: 0 }
-    }
-};
+let selectedEntityKey = 'player_run';
+let atlasManager = null;
+let atlasCanvas = null;
+let livePreviews = null;
 
-export const SETTINGS_SCHEMA = {
-    world: [
-        { section: 'Камера и 3D-перспектива', key: 'fov', label: 'Угол обзора (FOV °)', type: 'number', min: 20, max: 120, step: 2, default: 60 },
-        { section: 'Камера и 3D-перспектива', key: 'camHeight', label: 'Высота камеры (px)', type: 'number', min: 40, max: 800, step: 10, default: 230 },
-        { section: 'Камера и 3D-перспектива', key: 'camZOffset', label: 'Дистанция камеры от игрока', type: 'number', min: 150, max: 1400, step: 10, default: 480 },
-        { section: 'Камера и 3D-перспектива', key: 'camPitch', label: 'Наклон X (Pitch °)', type: 'number', min: -65, max: 65, step: 1, default: 14 },
-        { section: 'Камера и 3D-перспектива', key: 'camYaw', label: 'Поворот Y (Yaw °)', type: 'number', min: -65, max: 65, step: 1, default: 0 },
-        { section: 'Камера и 3D-перспектива', key: 'camRoll', label: 'Крен Z (Roll °)', type: 'number', min: -45, max: 45, step: 1, default: 0 },
-        { section: 'Геометрия коридора и цвета', key: 'maxZ', label: 'Дальность прорисовки (MAX_Z)', type: 'number', min: 500, max: 5000, step: 100, default: 2200 },
-        { section: 'Геометрия коридора и цвета', key: 'fogNear', label: 'Начало тумана (px)', type: 'number', min: 0, max: 3000, step: 50, default: 600 },
-        { section: 'Геометрия коридора и цвета', key: 'laneWidth', label: 'Ширина полосы (px)', type: 'number', min: 60, max: 300, step: 5, default: 140 },
-        { section: 'Геометрия коридора и цвета', key: 'tileDepth', label: 'Глубина тайла (px)', type: 'number', min: 40, max: 400, step: 10, default: 140 },
-        { section: 'Геометрия коридора и цвета', key: 'wallHeight', label: 'Высота коридора (px)', type: 'number', min: 80, max: 1000, step: 10, default: 280 },
-        { section: 'Геометрия коридора и цвета', key: 'laneCount', label: 'Количество полос', type: 'select', options: [{ value: 3, label: '3 полосы' }, { value: 5, label: '5 полос' }], default: 3 },
-        { section: 'Геометрия коридора и цвета', key: 'showWalls', label: 'Стены коридора', type: 'checkbox', default: true },
-        { section: 'Геометрия коридора и цвета', key: 'showCeiling', label: 'Потолок коридора', type: 'checkbox', default: true },
-        { section: 'Геометрия коридора и цвета', key: 'bgColor', label: 'Цвет фона', type: 'color', default: '#000000' },
-        { section: 'Геометрия коридора и цвета', key: 'fogColor', label: 'Цвет тумана', type: 'color', default: '#000000' }
-    ],
-    physics: [
-        { section: 'Скорость и очки', key: 'baseSpeed', label: 'Начальная скорость', type: 'number', min: 1, max: 100, step: 0.5, default: 15 },
-        { section: 'Скорость и очки', key: 'maxSpeed', label: 'Максимальная скорость', type: 'number', min: 5, max: 150, step: 1, default: 34 },
-        { section: 'Скорость и очки', key: 'speedGrowth', label: 'Прирост скорости', type: 'number', min: 0, max: 0.1, step: 0.001, default: 0.004 },
-        { section: 'Скорость и очки', key: 'scoreMult', label: 'Множитель очков', type: 'number', min: 0.01, max: 5, step: 0.01, default: 0.05 },
-        { section: 'Движение игрока', key: 'jumpForce', label: 'Сила прыжка', type: 'number', min: 5, max: 80, step: 1, default: 22 },
-        { section: 'Движение игрока', key: 'gravity', label: 'Гравитация', type: 'number', min: 0.1, max: 10, step: 0.1, default: 1.3 },
-        { section: 'Движение игрока', key: 'fastFall', label: 'Ускорение вниз (подкат)', type: 'number', min: 5, max: 80, step: 1, default: 26 },
-        { section: 'Движение игрока', key: 'slideDuration', label: 'Длительность подката (кадры)', type: 'number', min: 5, max: 120, step: 1, default: 35 },
-        { section: 'Движение игрока', key: 'laneLerp', label: 'Плавность перестроения', type: 'number', min: 0.05, max: 1, step: 0.05, default: 0.25 },
-        { section: 'Движение игрока', key: 'swipeThreshold', label: 'Порог свайпа (px)', type: 'number', min: 5, max: 100, step: 5, default: 25 }
-    ],
-    spawn: [
-        { section: 'Генерация трассы', key: 'spawnDist', label: 'Дистанция между рядами (px)', type: 'number', min: 200, max: 2000, step: 25, default: 650 },
-        { section: 'Генерация трассы', key: 'doubleObsChance', label: 'Шанс 2-х препятствий (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.45 },
-        { section: 'Генерация трассы', key: 'bonusChance', label: 'Шанс бонуса/декора (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.8 },
-        { section: 'Генерация трассы', key: 'collisionDepth', label: 'Глубина зоны коллизии (±px)', type: 'number', min: 5, max: 100, step: 5, default: 25 },
-        { section: 'Отладка и тени', key: 'shadowAlpha', label: 'Прозрачность теней (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.55 },
-        { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false }
-    ]
-};
+export function initDevMenu() {
+    atlasCanvas = new AtlasCanvasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
+    atlasManager = new AtlasFileManager(() => {
+        atlasCanvas.drawAtlas();
+        atlasCanvas.drawPreview();
+    });
+    livePreviews = new DevLivePreviews();
 
-export function createEntityTemplate(kind, label, custom = true, overrides = {}) {
-    const meta = ENTITY_KINDS[kind] || ENTITY_KINDS.obstacle;
-    return {
-        label,
-        kind,
-        custom,
-        spawnWeight: meta.hasSpawnWeight ? 50 : 0,
-        scale: 1,
-        drawW: meta.defaultSize.w,
-        drawH: meta.defaultSize.h,
-        drawX: 0,
-        drawY: 0,
-        hitW: meta.defaultHit.w,
-        hitH: meta.defaultHit.h,
-        hitX: meta.defaultHit.x,
-        hitY: meta.defaultHit.y,
-        frames: [],
-        ...overrides
-    };
+    buildKindSelect();
+    buildSchemaSections('world', 'worldSettingsContainer', () => livePreviews.renderWorldViewport());
+    buildSchemaSections('physics', 'physicsSettingsContainer');
+    buildSchemaSections('spawn', 'spawnSettingsContainer', () => livePreviews.renderSpawnViewport());
+
+    setupTabs();
+    bindEntityEvents();
+    bindMiscEvents();
 }
 
-export function buildDefaultGroup(groupName) {
-    const res = {};
+export function refreshDevMenu() {
+    if (!state.gameConfig) return;
+    atlasManager.renderSelect();
+    populateEntitySelect();
+    syncSchemaInputs();
+}
+
+function buildKindSelect() {
+    const sel = document.getElementById('newEntityKind');
+    if (!sel) return;
+    sel.innerHTML = '';
+    for (const [kind, meta] of Object.entries(ENTITY_KINDS)) {
+        if (!meta.optionLabel) continue;
+        const opt = document.createElement('option');
+        opt.value = kind;
+        opt.textContent = meta.optionLabel;
+        sel.appendChild(opt);
+    }
+}
+
+function buildSchemaSections(groupName, containerId, onChange = null) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = '';
+
+    const sections = new Map();
     for (const item of SETTINGS_SCHEMA[groupName]) {
-        res[item.key] = item.default;
-    }
-    return res;
-}
-
-export function buildDefaultConfig() {
-    return {
-        atlasFile: '',
-        fps: 10,
-        showHitboxes: false,
-        world: buildDefaultGroup('world'),
-        physics: buildDefaultGroup('physics'),
-        spawn: buildDefaultGroup('spawn'),
-        entities: {
-            player_run: createEntityTemplate('player', 'Игрок: Бег (run)', false),
-            player_jump: createEntityTemplate('player', 'Игрок: Прыжок (jump)', false, { hitH: 85 }),
-            player_slide: createEntityTemplate('player', 'Игрок: Подкат (slide)', false, { drawW: 90, drawH: 55, hitW: 50, hitH: 45 }),
-            obstacle_block: createEntityTemplate('obstacle', 'Препятствие: Блок', false, { spawnWeight: 40, drawW: 105, drawH: 75, hitW: 85, hitH: 55 }),
-            obstacle_tall: createEntityTemplate('obstacle', 'Препятствие: Стена', false, { spawnWeight: 30, drawW: 110, drawH: 145, hitW: 85, hitH: 140 }),
-            obstacle_high: createEntityTemplate('obstacle', 'Препятствие: Балка', false, { spawnWeight: 30, drawW: 120, drawH: 75, hitW: 95, hitH: 70, hitY: 55 }),
-            coin: createEntityTemplate('coin', 'Монетка', false, { spawnWeight: 75 }),
-            floor_tile: createEntityTemplate('floor', 'Тайл пола (Базовый)', false, { spawnWeight: 100 }),
-            wall_tile: createEntityTemplate('wall', 'Тайл стены (Базовый)', false, { spawnWeight: 100 }),
-            ceiling_tile: createEntityTemplate('ceiling', 'Тайл потолка (Базовый)', false, { spawnWeight: 100 })
-        }
-    };
-}
-
-==> public/js/renderer3d.js <==
-import * as THREE from "three";
-import { state } from "./state.js";
-import { buildDefaultGroup } from "./schema.js";
-import { getAtlasFrameTexture, getFallbackSurfaceTexture, getFallbackBillboardTexture } from "./threeTextures.js";
-
-const DEG2RAD = Math.PI / 180;
-
-export class TunnelRenderer {
-    constructor(canvas) {
-        this.canvas = canvas;
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-        this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(60, 1, 1, 6000);
-
-        this.floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
-        this.floorMesh.rotation.x = -Math.PI / 2;
-
-        this.ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
-        this.ceilMesh.rotation.x = Math.PI / 2;
-
-        this.leftWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
-        this.leftWallMesh.rotation.y = Math.PI / 2;
-
-        this.rightWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
-        this.rightWallMesh.rotation.y = -Math.PI / 2;
-
-        this.scene.add(this.floorMesh, this.ceilMesh, this.leftWallMesh, this.rightWallMesh);
-
-        this.billboardGroup = new THREE.Group();
-        this.scene.add(this.billboardGroup);
-        this.debugGroup = new THREE.Group();
-        this.scene.add(this.debugGroup);
-
-        this.spritePool = [];
-        this.shadowPool = [];
-        this.hitboxPool = [];
-
-        this.shadowGeo = new THREE.CircleGeometry(1, 16);
-        this.shadowGeo.rotateX(-Math.PI / 2);
-        this.planeGeo = new THREE.PlaneGeometry(1, 1);
-        this.boxEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+        if (!sections.has(item.section)) sections.set(item.section, []);
+        sections.get(item.section).push(item);
     }
 
-    resize(width, height) {
-        if (width <= 0 || height <= 0) return;
-        this.renderer.setSize(width, height, false);
-        this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
-    }
-
-    pickSurfaceTexture(kind, animTime) {
-        const cfg = state.gameConfig;
-        if (!cfg) return getFallbackSurfaceTexture(kind);
-        const candidates = Object.values(cfg.entities)
-            .filter(e => e.kind === kind && (e.spawnWeight || 0) > 0 && e.frames?.length > 0);
-        if (candidates.length === 0) return getFallbackSurfaceTexture(kind);
-        candidates.sort((a, b) => (b.spawnWeight || 0) - (a.spawnWeight || 0));
-        const chosen = candidates[0];
-        const fr = chosen.frames[Math.floor(animTime * cfg.fps) % chosen.frames.length];
-        return getAtlasFrameTexture(fr, true) || getFallbackSurfaceTexture(kind);
-    }
-
-    updateCorridor(wCfg, worldDistance, animTime) {
-        const lanes = wCfg.laneCount || 3;
-        const roadW = wCfg.laneWidth * lanes;
-        const wallH = Math.max(60, wCfg.wallHeight || 280);
-        const depth = (wCfg.maxZ || 2200) + 600;
-        const tileD = Math.max(20, wCfg.tileDepth || 140);
-        const tileW = Math.max(20, wCfg.laneWidth || 140);
-        // Коридор тянется от +400 (позади камеры) до -maxZ (вглубь экрана)
-        const centerZ = 400 - depth / 2;
-
-        const bgCol = new THREE.Color(wCfg.bgColor || "#000000");
-        const fogCol = new THREE.Color(wCfg.fogColor || "#000000");
-        this.scene.background = bgCol;
-        if (!this.scene.fog) {
-            this.scene.fog = new THREE.Fog(fogCol, wCfg.fogNear || 600, wCfg.maxZ || 2200);
-        } else {
-            this.scene.fog.color.copy(fogCol);
-            this.scene.fog.near = wCfg.fogNear ?? 600;
-            this.scene.fog.far = wCfg.maxZ || 2200;
-        }
-
-        const repeatZ = depth / tileD;
-        const scrollV = (worldDistance % tileD) / tileD;
-
-        // Пол (y = 0)
-        const floorTex = this.pickSurfaceTexture("floor", animTime).clone();
-        floorTex.repeat.set(lanes, repeatZ);
-        floorTex.offset.set(0, scrollV);
-        floorTex.needsUpdate = true;
-        if (this.floorMesh.material.map) this.floorMesh.material.map.dispose();
-        this.floorMesh.material.map = floorTex;
-        this.floorMesh.material.needsUpdate = true;
-        this.floorMesh.scale.set(roadW, depth, 1);
-        this.floorMesh.position.set(0, 0, centerZ);
-
-        // Потолок (y = wallH)
-        this.ceilMesh.visible = wCfg.showCeiling !== false;
-        if (this.ceilMesh.visible) {
-            const ceilTex = this.pickSurfaceTexture("ceiling", animTime).clone();
-            ceilTex.repeat.set(lanes, repeatZ);
-            ceilTex.offset.set(0, -scrollV);
-            ceilTex.needsUpdate = true;
-            if (this.ceilMesh.material.map) this.ceilMesh.material.map.dispose();
-            this.ceilMesh.material.map = ceilTex;
-            this.ceilMesh.material.needsUpdate = true;
-            this.ceilMesh.scale.set(roadW, depth, 1);
-            this.ceilMesh.position.set(0, wallH, centerZ);
-        }
-
-        // Стены (x = -roadW/2 левая, x = +roadW/2 правая)
-        const showWalls = wCfg.showWalls !== false;
-        this.leftWallMesh.visible = showWalls;
-        this.rightWallMesh.visible = showWalls;
-        if (showWalls) {
-            const baseWallTex = this.pickSurfaceTexture("wall", animTime);
-            const repeatY = wallH / tileW;
-
-            // Левая стена: клонируем текстуру, чтобы задать свой offset (+scrollV)
-            const leftTex = baseWallTex.clone();
-            leftTex.repeat.set(repeatZ, repeatY);
-            leftTex.offset.set(scrollV, 0);
-            leftTex.needsUpdate = true;
-            if (this.leftWallMesh.material.map) this.leftWallMesh.material.map.dispose();
-            this.leftWallMesh.material.map = leftTex;
-            this.leftWallMesh.material.needsUpdate = true;
-            this.leftWallMesh.scale.set(depth, wallH, 1);
-            this.leftWallMesh.position.set(-roadW / 2, wallH / 2, centerZ);
-
-            // Правая стена: свой offset (-scrollV), чтобы обе стены ехали на игрока
-            const rightTex = baseWallTex.clone();
-            rightTex.repeat.set(repeatZ, repeatY);
-            rightTex.offset.set(-scrollV, 0);
-            rightTex.needsUpdate = true;
-            if (this.rightWallMesh.material.map) this.rightWallMesh.material.map.dispose();
-            this.rightWallMesh.material.map = rightTex;
-            this.rightWallMesh.material.needsUpdate = true;
-            this.rightWallMesh.scale.set(depth, wallH, 1);
-            this.rightWallMesh.position.set(roadW / 2, wallH / 2, centerZ);
-        }
-    }
-
-    updateCamera(wCfg, playerDistZ = 180) {
-        this.camera.fov = wCfg.fov || 60;
-        this.camera.far = (wCfg.maxZ || 2200) + 800;
-        this.camera.updateProjectionMatrix();
-
-        const pitch = (wCfg.camPitch ?? 12) * DEG2RAD;
-        const yaw = (wCfg.camYaw ?? 0) * DEG2RAD;
-        const roll = (wCfg.camRoll ?? 0) * DEG2RAD;
-
-        const arm = Math.max(150, wCfg.camZOffset || 480);
-        const baseY = wCfg.camHeight < 10 ? 230 : (wCfg.camHeight || 230);
-
-        // В Three.js взгляд вдаль — это -Z, поэтому игрок на -playerDistZ
-        const player3dZ = -playerDistZ;
-        const targetX = 0;
-        const targetY = 55;
-        const targetZ = player3dZ - 35;
-
-        // Камера позади игрока (+Z от цели) и выше
-        const px = targetX + Math.sin(yaw) * Math.cos(pitch) * arm;
-        const py = Math.max(25, baseY + Math.sin(pitch) * arm * 0.7);
-        const pz = targetZ + Math.cos(yaw) * Math.cos(pitch) * arm;
-
-        this.camera.position.set(px, py, pz);
-        this.camera.up.set(Math.sin(roll), Math.cos(roll), 0);
-        this.camera.lookAt(targetX, targetY, targetZ);
-    }
-
-    acquireSprite(idx) {
-        if (!this.spritePool[idx]) {
-            const mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
-            const mesh = new THREE.Mesh(this.planeGeo, mat);
-            this.billboardGroup.add(mesh);
-            this.spritePool[idx] = mesh;
-        }
-        this.spritePool[idx].visible = true;
-        return this.spritePool[idx];
-    }
-
-    acquireShadow(idx) {
-        if (!this.shadowPool[idx]) {
-            const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false });
-            const mesh = new THREE.Mesh(this.shadowGeo, mat);
-            this.billboardGroup.add(mesh);
-            this.shadowPool[idx] = mesh;
-        }
-        this.shadowPool[idx].visible = true;
-        return this.shadowPool[idx];
-    }
-
-    acquireHitbox(idx) {
-        if (!this.hitboxPool[idx]) {
-            const mat = new THREE.LineBasicMaterial({ color: 0xff3b3b });
-            const line = new THREE.LineSegments(this.boxEdgesGeo, mat);
-            this.billboardGroup.add(line);
-            this.hitboxPool[idx] = line;
-        }
-        this.hitboxPool[idx].visible = true;
-        return this.hitboxPool[idx];
-    }
-
-    renderScene({ items, worldDistance, animTime, playerZ = 180, collisionZoneZ = null }) {
-        const cfg = state.gameConfig;
-        if (!cfg) return;
-        const wCfg = cfg.world || buildDefaultGroup("world");
-        const sCfg = cfg.spawn || buildDefaultGroup("spawn");
-
-        this.updateCorridor(wCfg, worldDistance, animTime);
-        this.updateCamera(wCfg, playerZ);
-
-        this.spritePool.forEach(m => { m.visible = false; });
-        this.shadowPool.forEach(m => { m.visible = false; });
-        this.hitboxPool.forEach(m => { m.visible = false; });
-        this.debugGroup.clear();
-
-        if (collisionZoneZ !== null) {
-            const roadW = wCfg.laneWidth * (wCfg.laneCount || 3);
-            const zoneGeo = new THREE.PlaneGeometry(roadW, collisionZoneZ * 2);
-            zoneGeo.rotateX(-Math.PI / 2);
-            const zoneMat = new THREE.MeshBasicMaterial({ color: 0xffdc50, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
-            const zoneMesh = new THREE.Mesh(zoneGeo, zoneMat);
-            zoneMesh.position.set(0, 1, -playerZ);
-            this.debugGroup.add(zoneMesh);
-        }
-
-        let spIdx = 0, shIdx = 0, hbIdx = 0;
-        const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666" };
+    for (const [secTitle, items] of sections.entries()) {
+        const secEl = document.createElement('div');
+        secEl.className = 'dev-section';
+        secEl.innerHTML = `<h3>${secTitle}</h3><div class="grid-2"></div>`;
+        const grid = secEl.querySelector('.grid-2');
 
         for (const item of items) {
-            const ent = cfg.entities[item.entityKey];
-            if (!ent) continue;
+            const field = document.createElement('div');
+            field.className = 'field';
+            const inputId = `cfg_${groupName}_${item.key}`;
 
-            const sc = ent.scale || 1;
-            const dw = ent.drawW * sc;
-            const dh = ent.drawH * sc;
-            const wx = item.x;
-            const wy = item.y || 0;
-            // Глубина вдаль по -Z
-            const wz = -item.z;
-
-            if (item.hasShadow && (sCfg.shadowAlpha || 0) > 0) {
-                const sh = this.acquireShadow(shIdx++);
-                const r = item.shadowRadius || 32;
-                sh.scale.set(r, 1, r * 0.45);
-                sh.position.set(wx, 0.5, wz);
-                sh.material.opacity = sCfg.shadowAlpha;
+            if (item.type === 'checkbox') {
+                field.style.justifyContent = 'center';
+                field.innerHTML = `<label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-top:12px;">
+                    <input type="checkbox" id="${inputId}"> ${item.label}
+                </label>`;
+            } else if (item.type === 'select') {
+                const opts = item.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+                field.innerHTML = `<span>${item.label}:</span><select id="${inputId}">${opts}</select>`;
+            } else if (item.type === 'color') {
+                field.innerHTML = `<span>${item.label}:</span><input type="color" id="${inputId}">`;
+            } else {
+                field.innerHTML = `<span>${item.label}:</span><input type="number" id="${inputId}" min="${item.min}" max="${item.max}" step="${item.step}">`;
             }
 
-            const sp = this.acquireSprite(spIdx++);
-            let tex = null;
-            if (state.atlasLoaded && ent.frames?.length > 0) {
-                const fr = ent.frames[Math.floor(animTime * cfg.fps) % ent.frames.length];
-                tex = getAtlasFrameTexture(fr, false);
-            }
-            if (!tex) {
-                tex = getFallbackBillboardTexture(kindColors[ent.kind] || "#888888", ent.label || ent.kind);
-            }
+            grid.appendChild(field);
 
-            sp.material.map = tex;
-            sp.material.needsUpdate = true;
-            sp.scale.set(dw, dh, 1);
-            sp.position.set(
-                wx + (ent.drawX || 0) * sc,
-                wy + (ent.drawY || 0) * sc + dh / 2,
-                wz
-            );
-            sp.quaternion.copy(this.camera.quaternion);
+            const el = field.querySelector('input, select');
+            el.addEventListener(item.type === 'checkbox' ? 'change' : 'input', () => {
+                let val;
+                if (item.type === 'checkbox') val = el.checked;
+                else if (item.type === 'color') val = el.value;
+                else if (item.type === 'select') val = isNaN(Number(el.value)) ? el.value : Number(el.value);
+                else val = parseFloat(el.value) || 0;
 
-            if (cfg.showHitboxes && ent.hitW > 0 && ent.hitH > 0) {
-                const hb = this.acquireHitbox(hbIdx++);
-                const hw = ent.hitW * sc;
-                const hh = ent.hitH * sc;
-                const hd = Math.max(10, (sCfg.collisionDepth || 25) * 2);
-                hb.scale.set(hw, hh, hd);
-                hb.position.set(
-                    wx + (ent.hitX || 0) * sc,
-                    wy + (ent.hitY || 0) * sc + hh / 2,
-                    wz
-                );
-            }
+                state.gameConfig[groupName][item.key] = val;
+                if (onChange) onChange();
+            });
         }
-
-        this.renderer.render(this.scene, this.camera);
+        container.appendChild(secEl);
     }
 }
 
-==> public/js/threeTextures.js <==
-import * as THREE from "three";
-import { state } from "./state.js";
-
-const frameTextureCache = new Map();
-const fallbackTextureCache = new Map();
-let cachedRevision = -1;
-
-function configurePixelTexture(tex, repeat = false) {
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    if (repeat) {
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
+function syncSchemaInputs() {
+    for (const [groupName, items] of Object.entries(SETTINGS_SCHEMA)) {
+        for (const item of items) {
+            const el = document.getElementById(`cfg_${groupName}_${item.key}`);
+            if (!el) continue;
+            const val = state.gameConfig[groupName][item.key];
+            if (item.type === 'checkbox') el.checked = !!val;
+            else el.value = val;
+        }
     }
-    tex.needsUpdate = true;
-    return tex;
+    const fpsEl = document.getElementById('cfgFps');
+    if (fpsEl) fpsEl.value = state.gameConfig.fps;
+    const hbEl = document.getElementById('cfgShowHitboxes');
+    if (hbEl) hbEl.checked = !!state.gameConfig.showHitboxes;
 }
 
-export function getAtlasFrameTexture(fr, repeat = false) {
-    if (!state.atlasLoaded || !state.atlasImage || !fr || fr.w <= 0 || fr.h <= 0) {
-        return null;
-    }
+function setupTabs() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.tab).classList.remove('hidden');
 
-    if (cachedRevision !== state.textureRevision) {
-        for (const tex of frameTextureCache.values()) tex.dispose();
-        frameTextureCache.clear();
-        cachedRevision = state.textureRevision;
-    }
+            if (btn.dataset.tab === 'tabEntities') {
+                atlasCanvas.drawAtlas();
+                atlasCanvas.drawPreview();
+            } else if (btn.dataset.tab === 'tabWorld') {
+                livePreviews.renderWorldViewport();
+            } else if (btn.dataset.tab === 'tabSpawn') {
+                livePreviews.renderSpawnViewport();
+            }
+        });
+    });
 
-    const cacheKey = `${fr.x}_${fr.y}_${fr.w}_${fr.h}_${repeat ? 1 : 0}`;
-    if (frameTextureCache.has(cacheKey)) {
-        return frameTextureCache.get(cacheKey);
-    }
+    const devModal = document.getElementById('devModal');
+    document.getElementById('openDevBtn').addEventListener('click', () => {
+        state.isPlaying = false;
+        refreshDevMenu();
+        devModal.classList.remove('hidden');
+        livePreviews.start();
+    });
 
-    const c = document.createElement("canvas");
-    // Для repeat-текстур коридора приводим размер к степени двойки (64x64), чтобы WebGL не ломал тайлинг
-    c.width = repeat ? 64 : fr.w;
-    c.height = repeat ? 64 : fr.h;
-    const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(state.atlasImage, fr.x, fr.y, fr.w, fr.h, 0, 0, c.width, c.height);
-
-    const tex = configurePixelTexture(new THREE.CanvasTexture(c), repeat);
-    frameTextureCache.set(cacheKey, tex);
-    return tex;
+    document.getElementById('closeDevBtn').addEventListener('click', () => {
+        livePreviews.stop();
+        devModal.classList.add('hidden');
+    });
 }
 
-export function getFallbackSurfaceTexture(kind) {
-    if (fallbackTextureCache.has(kind)) return fallbackTextureCache.get(kind);
+function populateEntitySelect() {
+    const sel = document.getElementById('entitySelect');
+    if (!sel) return;
+    sel.innerHTML = '';
+    for (const [key, ent] of Object.entries(state.gameConfig.entities)) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        const badge = ENTITY_KINDS[ent.kind]?.badge || ent.kind;
+        opt.textContent = `[${badge}] ${ent.label || key}`;
+        sel.appendChild(opt);
+    }
+    if (!state.gameConfig.entities[selectedEntityKey]) {
+        selectedEntityKey = Object.keys(state.gameConfig.entities)[0];
+    }
+    sel.value = selectedEntityKey;
+    loadEntityIntoForm();
+}
 
-    const c = document.createElement("canvas");
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext("2d");
+function updateFinalSizeHint(ent) {
+    const sc = ent.scale || 1;
+    const fw = Math.round(ent.drawW * sc);
+    const fh = Math.round(ent.drawH * sc);
+    const hw = Math.round(ent.hitW * sc);
+    const hh = Math.round(ent.hitH * sc);
+    document.getElementById('finalSizeHint').textContent = `Итого: Спрайт ${fw}×${fh} px | Хитбокс ${hw}×${hh} px`;
+}
 
-    const palettes = {
-        floor: ["#262626", "#171717"],
-        wall: ["#1f1f1f", "#121212"],
-        ceiling: ["#181818", "#0e0e0e"]
+function loadEntityIntoForm() {
+    const ent = state.gameConfig.entities[selectedEntityKey];
+    if (!ent) return;
+
+    const meta = ENTITY_KINDS[ent.kind] || ENTITY_KINDS.obstacle;
+
+    document.getElementById('currentEntityBadge').textContent = meta.badge;
+    document.getElementById('deleteEntityBtn').classList.toggle('hidden', !ent.custom);
+    document.getElementById('spawnWeightField').style.display = meta.hasSpawnWeight ? 'flex' : 'none';
+    document.getElementById('hitboxSettingsBlock').style.display = meta.hasHitbox ? 'block' : 'none';
+
+    document.getElementById('entLabel').value = ent.label || selectedEntityKey;
+    document.getElementById('entSpawnWeight').value = ent.spawnWeight ?? 30;
+    document.getElementById('entScale').value = ent.scale ?? 1;
+
+    document.getElementById('entDrawW').value = ent.drawW ?? 64;
+    document.getElementById('entDrawH').value = ent.drawH ?? 64;
+    document.getElementById('entDrawX').value = ent.drawX ?? 0;
+    document.getElementById('entDrawY').value = ent.drawY ?? 0;
+
+    document.getElementById('entHitW').value = ent.hitW ?? 0;
+    document.getElementById('entHitH').value = ent.hitH ?? 0;
+    document.getElementById('entHitX').value = ent.hitX ?? 0;
+    document.getElementById('entHitY').value = ent.hitY ?? 0;
+
+    updateFinalSizeHint(ent);
+    atlasCanvas.renderFramesList();
+    atlasCanvas.drawAtlas();
+    atlasCanvas.drawPreview();
+}
+
+function bindEntityEvents() {
+    const sel = document.getElementById('entitySelect');
+    sel.addEventListener('change', () => {
+        selectedEntityKey = sel.value;
+        atlasCanvas.selectedFrameIndex = 0;
+        loadEntityIntoForm();
+    });
+
+    document.getElementById('createEntityBtn').addEventListener('click', () => {
+        const nameInput = document.getElementById('newEntityName');
+        const kind = document.getElementById('newEntityKind').value;
+        const badge = ENTITY_KINDS[kind]?.badge || kind;
+        const label = nameInput.value.trim() || `Новый (${badge})`;
+        const newKey = `custom_${kind}_${Date.now()}`;
+
+        state.gameConfig.entities[newKey] = createEntityTemplate(kind, label, true);
+        nameInput.value = '';
+        selectedEntityKey = newKey;
+        atlasCanvas.selectedFrameIndex = 0;
+        populateEntitySelect();
+    });
+
+    document.getElementById('deleteEntityBtn').addEventListener('click', () => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        if (!ent || !ent.custom) return;
+        delete state.gameConfig.entities[selectedEntityKey];
+        selectedEntityKey = Object.keys(state.gameConfig.entities)[0];
+        atlasCanvas.selectedFrameIndex = 0;
+        state.textureRevision++;
+        populateEntitySelect();
+    });
+
+    document.getElementById('syncSizeFromFrameBtn').addEventListener('click', () => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        const fr = ent.frames[atlasCanvas.selectedFrameIndex];
+        if (!fr) return;
+        ent.drawW = fr.w;
+        ent.drawH = fr.h;
+        if (ENTITY_KINDS[ent.kind]?.hasHitbox) {
+            ent.hitW = Math.round(fr.w * 0.75);
+            ent.hitH = Math.round(fr.h * 0.85);
+        }
+        loadEntityIntoForm();
+    });
+
+    const bindings = [
+        ['entLabel', 'label', 'str'],
+        ['entSpawnWeight', 'spawnWeight', 'int'],
+        ['entScale', 'scale', 'float'],
+        ['entDrawW', 'drawW', 'int'],
+        ['entDrawH', 'drawH', 'int'],
+        ['entDrawX', 'drawX', 'int'],
+        ['entDrawY', 'drawY', 'int'],
+        ['entHitW', 'hitW', 'int'],
+        ['entHitH', 'hitH', 'int'],
+        ['entHitX', 'hitX', 'int'],
+        ['entHitY', 'hitY', 'int']
+    ];
+
+    bindings.forEach(([id, prop, type]) => {
+        document.getElementById(id).addEventListener('input', e => {
+            const ent = state.gameConfig.entities[selectedEntityKey];
+            if (!ent) return;
+            const v = e.target.value;
+            if (type === 'str') {
+                ent[prop] = v;
+                const opt = sel.querySelector(`option[value="${selectedEntityKey}"]`);
+                if (opt) opt.textContent = `[${ENTITY_KINDS[ent.kind]?.badge}] ${v}`;
+            } else if (type === 'float') {
+                ent[prop] = Math.max(0.1, parseFloat(v) || 1);
+            } else {
+                ent[prop] = parseInt(v, 10) || 0;
+            }
+            if (prop === 'spawnWeight') state.textureRevision++;
+            updateFinalSizeHint(ent);
+            atlasCanvas.drawPreview();
+        });
+    });
+}
+
+function bindMiscEvents() {
+    document.getElementById('cfgFps').addEventListener('input', e => {
+        state.gameConfig.fps = Math.max(1, parseInt(e.target.value, 10) || 10);
+    });
+
+    document.getElementById('cfgShowHitboxes').addEventListener('change', e => {
+        state.gameConfig.showHitboxes = e.target.checked;
+    });
+
+    const saveBtn = document.getElementById('saveDevBtn');
+    saveBtn.addEventListener('click', async () => {
+        await ProjectStorage.writeConfig(state.gameConfig);
+        saveBtn.textContent = 'СОХРАНЕНО В CONFIG.JSON!';
+        setTimeout(() => { saveBtn.textContent = 'СОХРАНИТЬ ВСЁ В CONFIG.JSON'; }, 1400);
+    });
+
+    document.getElementById('resetProgressBtn').addEventListener('click', async () => {
+        if (!confirm('Обнулить рекорды и монеты в data/save.json?')) return;
+        state.saveData = { highScore: 0, coins: 0, runs: 0 };
+        await ProjectStorage.writeSave(state.saveData);
+        document.getElementById('highscore').textContent = 0;
+        document.getElementById('coins').textContent = 0;
+    });
+
+    document.getElementById('resetConfigBtn').addEventListener('click', async () => {
+        if (!confirm('Сбросить параметры мира, физики и спавна на стандартные?')) return;
+        state.gameConfig.world = buildDefaultGroup('world');
+        state.gameConfig.physics = buildDefaultGroup('physics');
+        state.gameConfig.spawn = buildDefaultGroup('spawn');
+        syncSchemaInputs();
+        livePreviews.renderWorldViewport();
+        livePreviews.renderSpawnViewport();
+        await ProjectStorage.writeConfig(state.gameConfig);
+    });
+}
+
+==> public/js/state.js <==
+import { buildDefaultConfig, buildDefaultGroup } from './schema.js';
+
+export const state = {
+    saveData: { highScore: 0, coins: 0, runs: 0 },
+    gameConfig: null,
+    atlasFilesList: [],
+    atlasImage: null,
+    atlasLoaded: false,
+    textureRevision: 1,
+
+    width: 0,
+    height: 0,
+
+    isPlaying: false,
+    score: 0,
+    sessionCoins: 0,
+    speed: 15,
+    objects: [],
+    spawnTimer: 0,
+    worldDistance: 0,
+    animTime: 0,
+
+    player: {
+        lane: 0,
+        x: 0,
+        y: 0,
+        vy: 0,
+        z: 180,
+        isJumping: false,
+        slideTimer: 0
+    }
+};
+
+export function ensureFullConfig(cfg) {
+    const def = buildDefaultConfig();
+    cfg.world = { ...buildDefaultGroup('world'), ...(cfg.world || {}) };
+    cfg.physics = { ...buildDefaultGroup('physics'), ...(cfg.physics || {}) };
+    cfg.spawn = { ...buildDefaultGroup('spawn'), ...(cfg.spawn || {}) };
+
+    if (!cfg.entities || Object.keys(cfg.entities).length === 0) {
+        cfg.entities = def.entities;
+    } else {
+        for (const [k, defEnt] of Object.entries(def.entities)) {
+            if (!cfg.entities[k]) cfg.entities[k] = defEnt;
+        }
+    }
+
+    if (typeof cfg.fps !== 'number') cfg.fps = 10;
+    if (typeof cfg.showHitboxes !== 'boolean') cfg.showHitboxes = false;
+    return cfg;
+}
+
+export function loadAtlasImage(filename, onComplete) {
+    state.textureRevision++;
+    if (!filename) {
+        state.atlasLoaded = false;
+        state.atlasImage = null;
+        if (onComplete) onComplete(false);
+        return;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+        state.atlasImage = img;
+        state.atlasLoaded = true;
+        state.textureRevision++;
+        if (onComplete) onComplete(true);
     };
-    const [c1, c2] = palettes[kind] || ["#222222", "#141414"];
-
-    ctx.fillStyle = c1;
-    ctx.fillRect(0, 0, 32, 32);
-    ctx.fillRect(32, 32, 32, 32);
-    ctx.fillStyle = c2;
-    ctx.fillRect(32, 0, 32, 32);
-    ctx.fillRect(0, 32, 32, 32);
-
-    const tex = configurePixelTexture(new THREE.CanvasTexture(c), true);
-    fallbackTextureCache.set(kind, tex);
-    return tex;
-}
-
-export function getFallbackBillboardTexture(colorHex, label) {
-    const key = `${colorHex}_${label}`;
-    if (fallbackTextureCache.has(key)) return fallbackTextureCache.get(key);
-
-    const c = document.createElement("canvas");
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext("2d");
-
-    ctx.fillStyle = colorHex;
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.strokeStyle = "#a3a3a3";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, 60, 60);
-
-    if (label) {
-        ctx.fillStyle = "#000000";
-        ctx.font = "bold 14px monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label.slice(0, 5), 32, 32);
-    }
-
-    const tex = configurePixelTexture(new THREE.CanvasTexture(c), false);
-    fallbackTextureCache.set(key, tex);
-    return tex;
-}
-
-==> data/config.json <==
-{
-  "atlasFile": "tiles.png",
-  "fps": 10,
-  "showHitboxes": false,
-  "entities": {
-    "player_run": {
-      "label": "Игрок: Бег (run)",
-      "drawW": 80,
-      "drawH": 105,
-      "hitW": 45,
-      "hitH": 90,
-      "hitY": 0,
-      "frames": [
-        {
-          "x": 0,
-          "y": 77,
-          "w": 5,
-          "h": 42
-        }
-      ],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 30,
-      "kind": "player",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "player_jump": {
-      "label": "Игрок: Прыжок (jump)",
-      "drawW": 80,
-      "drawH": 105,
-      "hitW": 45,
-      "hitH": 85,
-      "hitY": 0,
-      "frames": [],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 30,
-      "kind": "player",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "player_slide": {
-      "label": "Игрок: Подкат (slide)",
-      "drawW": 90,
-      "drawH": 55,
-      "hitW": 50,
-      "hitH": 45,
-      "hitY": 0,
-      "frames": [],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 30,
-      "kind": "player",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "obstacle_block": {
-      "label": "Препятствие: Блок (прыжок)",
-      "drawW": 120,
-      "drawH": 120,
-      "hitW": 120,
-      "hitH": 90,
-      "hitY": 0,
-      "frames": [
-        {
-          "x": 16,
-          "y": 0,
-          "w": 8,
-          "h": 8
-        }
-      ],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 30,
-      "kind": "obstacle",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "obstacle_tall": {
-      "label": "Препятствие: Стена (обойти)",
-      "drawW": 120,
-      "drawH": 360,
-      "hitW": 120,
-      "hitH": 360,
-      "hitY": 0,
-      "frames": [
-        {
-          "x": 0,
-          "y": 9,
-          "w": 8,
-          "h": 24
-        }
-      ],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 5,
-      "kind": "obstacle",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "obstacle_high": {
-      "label": "Препятствие: Балка (подкат)",
-      "drawW": 120,
-      "drawH": 120,
-      "hitW": 120,
-      "hitH": 60,
-      "hitY": 60,
-      "frames": [
-        {
-          "x": 8,
-          "y": 0,
-          "w": 8,
-          "h": 8
-        }
-      ],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 30,
-      "kind": "obstacle",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "coin": {
-      "label": "Монетка",
-      "drawW": 50,
-      "drawH": 50,
-      "hitW": 55,
-      "hitH": 55,
-      "hitY": 25,
-      "frames": [],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 30,
-      "kind": "coin",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "floor_tile": {
-      "label": "Тайл пола (3D дорога)",
-      "drawW": 140,
-      "drawH": 140,
-      "hitW": 0,
-      "hitH": 0,
-      "hitY": 0,
-      "frames": [
-        {
-          "x": 0,
-          "y": 0,
-          "w": 8,
-          "h": 8
-        }
-      ],
-      "scale": 1,
-      "drawX": 0,
-      "drawY": 0,
-      "hitX": 0,
-      "spawnWeight": 100,
-      "kind": "floor",
-      "custom": false,
-      "atlasFile": "",
-      "fps": 10
-    },
-    "wall_tile": {
-      "label": "Тайл стены (Базовый)",
-      "kind": "wall",
-      "custom": false,
-      "spawnWeight": 100,
-      "scale": 1,
-      "drawW": 140,
-      "drawH": 140,
-      "drawX": 0,
-      "drawY": 0,
-      "hitW": 0,
-      "hitH": 0,
-      "hitX": 0,
-      "hitY": 0,
-      "frames": [
-        {
-          "x": 0,
-          "y": 0,
-          "w": 8,
-          "h": 8
-        }
-      ],
-      "atlasFile": "",
-      "fps": 10
-    },
-    "ceiling_tile": {
-      "label": "Тайл потолка (Базовый)",
-      "kind": "ceiling",
-      "custom": false,
-      "spawnWeight": 100,
-      "scale": 1,
-      "drawW": 140,
-      "drawH": 140,
-      "drawX": 0,
-      "drawY": 0,
-      "hitW": 0,
-      "hitH": 0,
-      "hitX": 0,
-      "hitY": 0,
-      "frames": [
-        {
-          "x": 0,
-          "y": 0,
-          "w": 8,
-          "h": 8
-        }
-      ],
-      "atlasFile": "",
-      "fps": 10
-    }
-  },
-  "physics": {
-    "baseSpeed": 15,
-    "maxSpeed": 34,
-    "speedGrowth": 0.004,
-    "scoreMult": 0.05,
-    "jumpForce": 22,
-    "gravity": 1.3,
-    "fastFall": 26,
-    "slideDuration": 35,
-    "laneLerp": 0.25,
-    "swipeThreshold": 25
-  },
-  "world": {
-    "fov": 60,
-    "camHeight": 230,
-    "camZOffset": 480,
-    "camPitch": 14,
-    "camYaw": 0,
-    "camRoll": 0,
-    "maxZ": 2200,
-    "fogNear": 600,
-    "laneWidth": 140,
-    "tileDepth": 140,
-    "wallHeight": 280,
-    "laneCount": 3,
-    "showWalls": true,
-    "showCeiling": true,
-    "bgColor": "#000000",
-    "fogColor": "#000000"
-  },
-  "spawn": {
-    "spawnDist": 650,
-    "doubleObsChance": 0.45,
-    "bonusChance": 0.8,
-    "collisionDepth": 25,
-    "shadowAlpha": 0.55,
-    "godMode": false
-  }
+    img.onerror = () => {
+        state.atlasLoaded = false;
+        state.atlasImage = null;
+        state.textureRevision++;
+        if (onComplete) onComplete(false);
+    };
+    img.src = `/atlases/${filename}?t=${Date.now()}`;
 }
