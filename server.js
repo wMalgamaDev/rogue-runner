@@ -8,6 +8,7 @@ import { buildDefaultTexts, ensureFullTexts } from "./public/js/texts.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 const ATLAS_DIR = path.join(__dirname, 'atlases');
+const FONT_DIR = path.join(__dirname, 'fonts');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const THREE_DIR = path.join(__dirname, 'node_modules', 'three', 'build');
 
@@ -24,7 +25,11 @@ const MIME_TYPES = {
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
-    '.webp': 'image/webp'
+    '.webp': 'image/webp',
+    '.ttf': 'font/ttf',
+    '.otf': 'font/otf',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2'
 };
 
 function readBody(req) {
@@ -41,6 +46,11 @@ function sendJson(res, code, obj) {
     res.end(JSON.stringify(obj));
 }
 
+function listFonts() {
+    if (!fs.existsSync(FONT_DIR)) return [];
+    return fs.readdirSync(FONT_DIR).filter(f => /\.(ttf|otf|woff2?)$/i.test(f));
+}
+
 function listAtlases() {
     if (!fs.existsSync(ATLAS_DIR)) return [];
     return fs.readdirSync(ATLAS_DIR).filter(f => /\.(png|jpe?g|webp)$/i.test(f));
@@ -49,7 +59,7 @@ function listAtlases() {
 async function boot() {
     const DEFAULT_CONFIG = buildDefaultConfig();
 
-    [DATA_DIR, ATLAS_DIR].forEach(dir => {
+    [DATA_DIR, ATLAS_DIR, FONT_DIR].forEach(dir => {
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     });
     if (!fs.existsSync(TEXTS_FILE)) {
@@ -131,6 +141,53 @@ async function boot() {
                 if (req.method === 'POST') {
                     fs.writeFileSync(CONFIG_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
                     return sendJson(res, 200, { status: 'ok' });
+                }
+            }
+
+            
+            if (urlPath === '/api/fonts' && req.method === 'GET') {
+                return sendJson(res, 200, { files: listFonts() });
+            }
+
+            if (urlPath === '/api/upload-font' && req.method === 'POST') {
+                const { filename, dataUrl } = JSON.parse(await readBody(req));
+                const b64Idx = String(dataUrl || '').indexOf('base64,');
+                if (b64Idx === -1) return sendJson(res, 400, { error: 'Некорректный файл шрифта' });
+                const ext = path.extname(filename || '').toLowerCase();
+                if (!/\.(ttf|otf|woff2?)$/.test(ext)) return sendJson(res, 400, { error: 'Поддерживаются только TTF, OTF, WOFF, WOFF2' });
+                const safeName = path.basename(filename, ext).replace(/[^a-zA-Z0-9_-]/g, '_') + ext;
+                fs.writeFileSync(path.join(FONT_DIR, safeName), Buffer.from(dataUrl.slice(b64Idx + 7), 'base64'));
+                return sendJson(res, 200, { status: 'ok', filename: safeName, files: listFonts() });
+            }
+
+            if (urlPath === '/api/rename-font' && req.method === 'POST') {
+                const { oldName, newName } = JSON.parse(await readBody(req));
+                const safeOld = path.basename(oldName);
+                const oldExt = path.extname(safeOld);
+                const baseNew = path.basename(newName, path.extname(newName)).replace(/[^a-zA-Z0-9_-]/g, '_');
+                if (!baseNew) return sendJson(res, 400, { error: 'Некорректное имя' });
+                const safeNew = baseNew + oldExt;
+                const oldPath = path.join(FONT_DIR, safeOld);
+                const newPath = path.join(FONT_DIR, safeNew);
+                if (!fs.existsSync(oldPath)) return sendJson(res, 404, { error: 'Файл не найден' });
+                if (fs.existsSync(newPath) && safeOld !== safeNew) return sendJson(res, 400, { error: 'Имя занято' });
+                fs.renameSync(oldPath, newPath);
+                return sendJson(res, 200, { status: 'ok', filename: safeNew, files: listFonts() });
+            }
+
+            if (urlPath === '/api/delete-font' && req.method === 'POST') {
+                const { filename } = JSON.parse(await readBody(req));
+                const targetPath = path.join(FONT_DIR, path.basename(filename));
+                if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+                return sendJson(res, 200, { status: 'ok', files: listFonts() });
+            }
+
+            if (urlPath.startsWith('/fonts/')) {
+                const filePath = path.join(FONT_DIR, path.basename(urlPath));
+                if (fs.existsSync(filePath)) {
+                    const ext = path.extname(filePath).toLowerCase();
+                    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+                    return res.end(fs.readFileSync(filePath));
                 }
             }
 

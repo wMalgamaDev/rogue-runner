@@ -5,6 +5,7 @@ export const state = {
     gameConfig: null,
     texts: null,
     atlasFilesList: [],
+    fontFilesList: [],
     atlasImage: null,
     atlasLoaded: false,
     textureRevision: 1,

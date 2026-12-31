@@ -40,6 +40,30 @@ export const ProjectStorage = {
             body: JSON.stringify(cfg)
         });
     },
+        async listFonts() {
+        return (await fetch('/api/fonts')).json();
+    },
+    async uploadFont(filename, dataUrl) {
+        return (await fetch('/api/upload-font', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename, dataUrl })
+        })).json();
+    },
+    async renameFont(oldName, newName) {
+        return (await fetch('/api/rename-font', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ oldName, newName })
+        })).json();
+    },
+    async deleteFont(filename) {
+        return (await fetch('/api/delete-font', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename })
+        })).json();
+    },
     async listAtlases() {
         return (await fetch('/api/atlases')).json();
     },

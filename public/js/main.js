@@ -1,3 +1,4 @@
+import { applyGameFont } from './fontLoader.js';
 import { state, ensureFullConfig, loadAtlasImage } from './state.js';
 import { ProjectStorage } from './storage.js';
 import { initGameEngine, resizeGameCanvas } from './game.js';
@@ -50,13 +51,16 @@ Promise.all([
     ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0, hp: 0 })),
     ProjectStorage.loadConfig().catch(() => ({})),
     ProjectStorage.loadTexts().catch(() => ({})),
-    ProjectStorage.listAtlases().catch(() => ({ files: [] }))
-]).then(([sData, rawCfg, rawTexts, atlasesRes]) => {
+    ProjectStorage.listAtlases().catch(() => ({ files: [] })),
+    ProjectStorage.listFonts().catch(() => ({ files: [] }))
+]).then(([sData, rawCfg, rawTexts, atlasesRes, fontsRes]) => {
     state.saveData = normalizeSaveData(sData);
     state.gameConfig = ensureFullConfig(rawCfg || {});
     state.texts = ensureFullTexts(rawTexts || {});
     applyStaticTexts();
     state.atlasFilesList = atlasesRes?.files || [];
+    state.fontFilesList = fontsRes?.files || [];
+    applyGameFont(state.gameConfig.fontFile);
 
     if (!state.gameConfig.atlasFile && state.atlasFilesList.length > 0) {
         state.gameConfig.atlasFile = state.atlasFilesList[0];

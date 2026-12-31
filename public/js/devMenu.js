@@ -1,3 +1,4 @@
+import { FontFileManager } from './fontLoader.js';
 import { state, ensureFullConfig } from './state.js';
 import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultConfig } from './schema.js';
 import { ProjectStorage } from './storage.js';
@@ -14,6 +15,7 @@ import { buildTextsEditor } from './devTextsEditor.js';
 
 let selectedEntityKey = 'player_run';
 let atlasManager = null;
+let fontManager = null;
 let atlasCanvas = null;
 let livePreviews = null;
 let patternEditor = null;
@@ -26,6 +28,7 @@ const schemaColorPickers = new Map();
 
 export function initDevMenu(onClose = null) {
     atlasCanvas = new AtlasCanvasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
+    fontManager = new FontFileManager();
     atlasManager = new AtlasFileManager(() => {
         atlasCanvas.drawAtlas();
         atlasCanvas.drawPreview();
@@ -118,6 +121,7 @@ export function initDevMenu(onClose = null) {
 export function refreshDevMenu() {
     if (!state.gameConfig) return;
     atlasManager.renderSelect();
+    if (fontManager) fontManager.renderSelect();
     populateEntitySelect();
     syncSchemaInputs();
     if (textsEditor) textsEditor.refresh();
@@ -564,9 +568,13 @@ function bindMiscEvents() {
 
     bindTwoStepReset('resetConfigBtn', 'СБРОС CONFIG.JSON', async () => {
         const keepAtlas = state.gameConfig?.atlasFile || '';
+        const keepFont = state.gameConfig?.fontFile || '';
+        const keepFontScale = state.gameConfig?.fontScale ?? 100;
         let customDef = null; try { customDef = await ProjectStorage.readDefaultConfig(); } catch (_) {}
         const fresh = ensureFullConfig(customDef || buildDefaultConfig());
         if (!fresh.atlasFile) fresh.atlasFile = keepAtlas;
+        if (!fresh.fontFile) fresh.fontFile = keepFont;
+        fresh.fontScale = keepFontScale;
         state.gameConfig = fresh;
         state.textureRevision++;
         await ProjectStorage.writeConfig(state.gameConfig);
