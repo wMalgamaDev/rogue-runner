@@ -70,21 +70,22 @@
       "weight": 50,
       "steps": [
         {
-          "delay": 0.2,
-          "lane": -1,
+          "lane": "random",
+          "projectileKey": "proj_low",
+          "time": 0
+        },
+        {
+          "time": 0.5,
+          "lane": "random",
           "projectileKey": "proj_low"
         },
         {
-          "delay": 0.35,
-          "lane": 1,
-          "projectileKey": "proj_high"
-        },
-        {
-          "delay": 0.45,
-          "lane": 0,
-          "projectileKey": "proj_reflect"
+          "lane": "random",
+          "projectileKey": "proj_reflect",
+          "time": 1
         }
-      ]
+      ],
+      "nextDelay": 0
     },
     "pattern_volley": {
       "label": "Двойной залп по бокам",
@@ -92,19 +93,19 @@
       "weight": 40,
       "steps": [
         {
-          "delay": 0.2,
           "lane": -1,
-          "projectileKey": "proj_low"
+          "projectileKey": "proj_low",
+          "time": 0
         },
         {
-          "delay": 0,
           "lane": 1,
-          "projectileKey": "proj_low"
+          "projectileKey": "proj_low",
+          "time": 0
         },
         {
-          "delay": 0.6,
           "lane": "random",
-          "projectileKey": "proj_reflect"
+          "projectileKey": "proj_reflect",
+          "time": 0.5
         }
       ]
     },
@@ -114,9 +115,10 @@
       "weight": 50,
       "steps": [
         {
-          "delay": 0.25,
-          "lane": 0,
-          "projectileKey": "custom_projectile_1798663590127"
+          "lane": "random",
+          "projectileKey": "custom_projectile_1798663590127",
+          "time": 0,
+          "speed": 7
         }
       ]
     }

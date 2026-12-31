@@ -334,9 +334,15 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
                                 <div class="field"><span>Название:</span><input type="text" id="patLabel"></div>
                                 <div class="field"><span>Вес выбора:</span><input type="number" id="patWeight" min="0" max="1000"></div>
                             </div>
-                            <div class="field" style="margin-bottom:8px;">
-                                <span>Привязка к врагу:</span>
-                                <select id="patEnemyKey"></select>
+                            <div class="grid-2" style="margin-bottom:8px;">
+                                <div class="field">
+                                    <span>Привязка к врагу:</span>
+                                    <select id="patEnemyKey"></select>
+                                </div>
+                                <div class="field">
+                                    <span>До след. паттерна (сек):</span>
+                                    <input type="text" inputmode="decimal" id="patNextDelay" placeholder="0">
+                                </div>
                             </div>
                             <div class="row" style="justify-content:space-between;">
                                 <span style="font-size:11px;font-weight:bold;">Очередь выстрелов:</span>

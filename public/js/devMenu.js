@@ -45,6 +45,9 @@ export function initDevMenu() {
         }
     });
     patternEditor.init();
+    livePreviews.onSimClockTick = (t, active) => {
+        if (patternEditor?.timeline) patternEditor.timeline.setCursor(t, active);
+    };
     projTrajEditor = new ProjectileTrajectoryEditor({
         getEntity: () => state.gameConfig?.entities?.[selectedEntityKey],
         onChange: () => {

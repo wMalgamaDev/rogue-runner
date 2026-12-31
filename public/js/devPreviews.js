@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { ENTITY_KINDS, buildDefaultGroup } from './schema.js';
+import { ENTITY_KINDS, buildDefaultGroup, normalizePatternSteps } from './schema.js';
 import { TunnelRenderer } from './renderer3d.js';
 import { initProjectileMotion, stepProjectileMotion } from './projectileMotion.js';
 
@@ -24,9 +24,12 @@ export class DevLivePreviews {
 
         this.simPatternKey = null;
         this.simEnemyKey = null;
-        this.simStepIdx = 0;
-        this.simTimer = 0;
+        this.simClock = 0;
+        this.simFired = [];
+        this.simDone = false;
+        this.simCooldown = 0;
         this.simProjectiles = [];
+        this.onSimClockTick = null;
     }
 
     setCombatPreviewTarget(patternKey, enemyKey = null) {
@@ -36,10 +39,12 @@ export class DevLivePreviews {
     }
 
     restartCombatSim() {
-        this.simStepIdx = 0;
+        this.simClock = 0;
+        this.simFired = [];
+        this.simDone = false;
+        this.simCooldown = 0;
         this.simProjectiles = [];
-        const pat = state.gameConfig?.attackPatterns?.[this.simPatternKey];
-        this.simTimer = pat?.steps?.[0] ? Math.max(0, Number(pat.steps[0].delay) || 0) : 0.3;
+        if (this.onSimClockTick) this.onSimClockTick(0, false);
     }
 
     getOrCreateRenderer(prop, canvas) {
@@ -157,33 +162,58 @@ export class DevLivePreviews {
         const enemyEnt = enemyKey ? cfg.entities[enemyKey] : null;
 
         const pat = cfg.attackPatterns?.[this.simPatternKey];
-        const steps = pat?.steps || [];
+        const steps = pat ? normalizePatternSteps(pat) : [];
         const laneCount = wCfg.laneCount || 3;
         const maxLane = Math.floor(laneCount / 2);
 
+        const colDepth = cfg.spawn?.collisionDepth || 25;
         if (dt > 0 && steps.length > 0 && enemyEnt) {
-            this.simTimer -= dt;
-            let guard = 0;
-            while (this.simTimer <= 0 && guard < 16) {
-                guard++;
-                const st = steps[this.simStepIdx];
-                if (st && cfg.entities[st.projectileKey]) {
-                    const pEnt = cfg.entities[st.projectileKey];
-                    const lane = st.lane === 'random'
-                        ? (Math.floor(Math.random() * laneCount) - maxLane)
-                        : Math.max(-maxLane, Math.min(maxLane, Math.round(Number(st.lane) || 0)));
-                    const spd = (Number(enemyEnt.projectileSpeed) || 22) * (Number(pEnt.speedMult) || 1);
-                    const sp = { entityKey: st.projectileKey, behavior: pEnt.projBehavior || 'dodge', lane, z: enemyZ - 40, speed: spd }; initProjectileMotion(sp, wCfg.laneWidth || 140); this.simProjectiles.push(sp);
+            if (this.simDone) {
+                const hasAhead = this.simProjectiles.some(p => p.z >= playerZ - colDepth);
+                if (!hasAhead) {
+                    this.simCooldown -= dt;
+                    if (this.simCooldown <= 0) {
+                        this.simClock = 0;
+                        this.simFired = new Array(steps.length).fill(false);
+                        this.simDone = false;
+                    }
                 }
-                this.simStepIdx++;
-                if (this.simStepIdx >= steps.length) {
-                    this.simStepIdx = 0;
-                    this.simTimer += Math.max(0.4, Number(enemyEnt.attackInterval) || 1.4);
-                    break;
+            } else {
+                if (this.simFired.length !== steps.length) {
+                    this.simFired = new Array(steps.length).fill(false);
+                }
+                let allFired = true;
+                for (let i = 0; i < steps.length; i++) {
+                    if (this.simFired[i]) continue;
+                    const t = Math.max(0, Number(steps[i].time) || 0);
+                    if (this.simClock + 1e-6 >= t) {
+                        this.simFired[i] = true;
+                        const st = steps[i];
+                        if (st && cfg.entities[st.projectileKey]) {
+                            const pEnt = cfg.entities[st.projectileKey];
+                            const lane = st.lane === 'random'
+                                ? (Math.floor(Math.random() * laneCount) - maxLane)
+                                : Math.max(-maxLane, Math.min(maxLane, Math.round(Number(st.lane) || 0)));
+                            const customSpd = Number(st.speed);
+                            const spd = (Number.isFinite(customSpd) && customSpd > 0)
+                                ? customSpd
+                                : (Number(enemyEnt.projectileSpeed) || 22) * (Number(pEnt.speedMult) || 1);
+                            const sp = { entityKey: st.projectileKey, behavior: pEnt.projBehavior || 'dodge', lane, z: enemyZ - 40, speed: spd };
+                            initProjectileMotion(sp, wCfg.laneWidth || 140);
+                            this.simProjectiles.push(sp);
+                        }
+                    } else {
+                        allFired = false;
+                    }
+                }
+                if (allFired) {
+                    this.simDone = true;
+                    this.simCooldown = Math.max(0, Number(pat.nextDelay) || 0);
                 } else {
-                    this.simTimer += Math.max(0, Number(steps[this.simStepIdx].delay) || 0);
+                    this.simClock += dt;
                 }
             }
+            if (this.onSimClockTick) this.onSimClockTick(this.simClock, !this.simDone);
         }
 
         const step = dt * 60;

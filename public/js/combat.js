@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { buildDefaultGroup } from './schema.js';
+import { buildDefaultGroup, normalizePatternSteps } from './schema.js';
 import { initProjectileMotion, stepProjectileMotion } from './projectileMotion.js';
 
 function rollNextEncounterDelay() {
@@ -25,7 +25,8 @@ export function resetCombatState() {
         enemyMaxHp: 1,
         attackTimer: 0,
         activePattern: null,
-        patternStepIdx: 0,
+        patternClock: 0,
+        patternFired: [],
         projectiles: []
     };
 }
@@ -99,14 +100,15 @@ export function startEnemyEncounter() {
     state.combat.enemyZ = spawnZ;
     state.combat.enemyHp = maxHp;
     state.combat.enemyMaxHp = maxHp;
-    state.combat.attackTimer = 0.5;
+    state.combat.attackTimer = 0;
     state.combat.activePattern = null;
-    state.combat.patternStepIdx = 0;
+    state.combat.patternClock = 0;
+    state.combat.patternFired = [];
     state.combat.projectiles = [];
     return true;
 }
 
-function fireSingleProjectile(projKey, rawLane) {
+function fireSingleProjectile(projKey, rawLane, customSpeed = null) {
     const cfg = state.gameConfig;
     const projectiles = Object.entries(cfg.entities).filter(([, e]) => e.kind === 'projectile');
     if (projectiles.length === 0) return;
@@ -123,6 +125,8 @@ function fireSingleProjectile(projKey, rawLane) {
     const enemyEnt = cfg.entities[state.combat.enemyKey];
     const baseSpeed = Number(enemyEnt?.projectileSpeed) || 22;
     const speedMult = Number.isFinite(Number(chosenEnt.speedMult)) ? Number(chosenEnt.speedMult) : 1;
+    const hasCustomSpeed = Number.isFinite(Number(customSpeed)) && Number(customSpeed) > 0;
+    const finalSpeed = hasCustomSpeed ? Number(customSpeed) : baseSpeed * speedMult;
 
     const lane = resolveLane(rawLane);
     const proj = {
@@ -132,7 +136,7 @@ function fireSingleProjectile(projKey, rawLane) {
         x: lane * (cfg.world?.laneWidth || 140),
         y: 0,
         z: state.combat.enemyZ - 40,
-        speed: baseSpeed * speedMult,
+        speed: finalSpeed,
         reflected: false
     };
     initProjectileMotion(proj, cfg.world?.laneWidth || 140);
@@ -155,38 +159,41 @@ function startNextPattern(enemyKey, enemyEnt) {
         state.combat.attackTimer = Math.max(0.25, Number(enemyEnt.attackInterval) || 1.4);
         return;
     }
+    normalizePatternSteps(picked.item);
     state.combat.activePattern = picked.item;
-    state.combat.patternStepIdx = 0;
-    state.combat.attackTimer = Math.max(0, Number(picked.item.steps[0].delay) || 0);
+    state.combat.patternClock = 0;
+    state.combat.patternFired = new Array(picked.item.steps.length).fill(false);
 }
 
-function stepEnemyAttacks(dt, enemyEnt) {
+function stepEnemyAttacks(dt, enemyEnt, playerZ, colDepth) {
     const combat = state.combat;
-    combat.attackTimer -= dt;
-    if (combat.attackTimer > 0) return;
-
+    const hasPendingProj = combat.projectiles.some(p => p.reflected || p.z >= playerZ - colDepth);
     if (!combat.activePattern) {
+        if (hasPendingProj) return;
+        combat.attackTimer -= dt;
+        if (combat.attackTimer > 0) return;
         startNextPattern(combat.enemyKey, enemyEnt);
-        if (!combat.activePattern || combat.attackTimer > 0) return;
+        if (!combat.activePattern) return;
     }
-
-    const steps = combat.activePattern.steps;
-    let guard = 0;
-    while (combat.activePattern && combat.attackTimer <= 0 && guard < 16) {
-        guard++;
-        const stepObj = steps[combat.patternStepIdx];
-        if (stepObj) {
-            fireSingleProjectile(stepObj.projectileKey, stepObj.lane);
-        }
-        combat.patternStepIdx++;
-        if (combat.patternStepIdx >= steps.length) {
-            combat.activePattern = null;
-            combat.patternStepIdx = 0;
-            combat.attackTimer = Math.max(0.2, Number(enemyEnt.attackInterval) || 1.4);
-            break;
+    const steps = normalizePatternSteps(combat.activePattern);
+    let allFired = true;
+    for (let i = 0; i < steps.length; i++) {
+        if (combat.patternFired[i]) continue;
+        if (combat.patternClock + 1e-6 >= (Math.max(0, Number(steps[i].time) || 0))) {
+            combat.patternFired[i] = true;
+            fireSingleProjectile(steps[i].projectileKey, steps[i].lane, steps[i].speed);
         } else {
-            combat.attackTimer += Math.max(0, Number(steps[combat.patternStepIdx].delay) || 0);
+            allFired = false;
         }
+    }
+    if (allFired) {
+        const nextDelay = Math.max(0, Number(combat.activePattern.nextDelay) || 0);
+        combat.activePattern = null;
+        combat.patternClock = 0;
+        combat.patternFired = [];
+        combat.attackTimer = nextDelay;
+    } else {
+        combat.patternClock += dt;
     }
 }
 
@@ -241,10 +248,10 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
         return;
     }
 
-    stepEnemyAttacks(dt, enemyEnt);
-
     const reflectMult = Math.max(0.5, Number(cCfg.reflectSpeedMult) || 1.5);
     const colDepth = sCfg.collisionDepth || 25;
+
+    stepEnemyAttacks(dt, enemyEnt, player.z, colDepth);
 
     for (let i = combat.projectiles.length - 1; i >= 0; i--) {
         const proj = combat.projectiles[i];

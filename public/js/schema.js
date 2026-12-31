@@ -199,20 +199,22 @@ export function buildDefaultConfig() {
                 label: 'Волна + Сфера отражения',
                 enemyKey: '',
                 weight: 50,
+                nextDelay: 0,
                 steps: [
-                    { delay: 0.2, lane: -1, projectileKey: 'proj_low' },
-                    { delay: 0.35, lane: 1, projectileKey: 'proj_high' },
-                    { delay: 0.45, lane: 0, projectileKey: 'proj_reflect' }
+                    { time: 0.0, lane: -1, projectileKey: 'proj_low' },
+                    { time: 0.45, lane: 1, projectileKey: 'proj_high' },
+                    { time: 0.95, lane: 0, projectileKey: 'proj_reflect' }
                 ]
             },
             pattern_volley: {
                 label: 'Двойной залп по бокам',
                 enemyKey: '',
                 weight: 40,
+                nextDelay: 0,
                 steps: [
-                    { delay: 0.2, lane: -1, projectileKey: 'proj_low' },
-                    { delay: 0, lane: 1, projectileKey: 'proj_low' },
-                    { delay: 0.6, lane: 'random', projectileKey: 'proj_reflect' }
+                    { time: 0.0, lane: -1, projectileKey: 'proj_low' },
+                    { time: 0.0, lane: 1, projectileKey: 'proj_low' },
+                    { time: 0.65, lane: 'random', projectileKey: 'proj_reflect' }
                 ]
             }
         },
@@ -234,6 +236,24 @@ export function buildDefaultConfig() {
             proj_reflect: createEntityTemplate('projectile', 'Снаряд: Сфера (отразить!)', false, { spawnWeight: 45, projBehavior: 'reflect', drawW: 75, drawH: 75, hitW: 70, hitH: 70, hitY: 10 })
         }
     };
+}
+
+export function normalizePatternSteps(pattern) {
+    if (!pattern || !Array.isArray(pattern.steps)) return [];
+    let acc = 0, changed = false;
+    for (const st of pattern.steps) {
+        if (typeof st.time === 'number' && Number.isFinite(st.time)) {
+            st.time = Math.max(0, Math.round(st.time * 1000) / 1000);
+            acc = st.time;
+        } else {
+            acc += Math.max(0, Number(st.delay) || 0);
+            st.time = Math.round(acc * 1000) / 1000;
+            delete st.delay;
+            changed = true;
+        }
+    }
+    if (changed) pattern.steps.sort((a, b) => a.time - b.time);
+    return pattern.steps;
 }
 
 export function getWorldPpu(cfg) {
