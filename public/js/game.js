@@ -6,7 +6,9 @@ import { resetCombatState, isSpawningBlockedByEnemy, updateCombat, appendCombatR
 import { spawnFixedGridRows } from './gridSpawner.js';
 
 let mainRenderer = null;
-let scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn;
+let scoreEl, highScoreEl, coinsEl, hpEl, overlay, titleEl, statsEl, startBtn;
+let invulnTimer = 0;
+let lastHpText = '';
 let lastTimestamp = 0;
 let lastFixedGridRow = { value: -1 };
 let lastScoreText = '';
@@ -17,7 +19,7 @@ let fpsWorkMs = 0;
 const fpsEl = document.getElementById('fpsCounter');
 
 export function initGameEngine(elements) {
-    ({ scoreEl, highScoreEl, coinsEl, overlay, titleEl, statsEl, startBtn } = elements);
+    ({ scoreEl, highScoreEl, coinsEl, hpEl, overlay, titleEl, statsEl, startBtn } = elements);
     mainRenderer = new TunnelRenderer(elements.canvas);
     resizeGameCanvas();
 
@@ -60,6 +62,8 @@ export function startGame() {
     state.player.vy = 0;
     state.player.isJumping = false;
     state.player.slideTimer = 0;
+    invulnTimer = 0;
+    lastHpText = '';
 
     overlay.classList.add('hidden');
     requestAnimationFrame(loop);
@@ -76,12 +80,29 @@ async function gameOver() {
 
     highScoreEl.textContent = state.saveData.highScore;
     coinsEl.textContent = state.saveData.coins;
+    if (hpEl) hpEl.textContent = state.saveData.hp ?? 0;
     await ProjectStorage.writeSave(state.saveData);
 
     titleEl.textContent = 'ИГРА ОКОНЧЕНА';
     statsEl.textContent = `Счет: ${finalScore} | Монеты: ${state.sessionCoins} | Забегов: ${state.saveData.runs}`;
     startBtn.textContent = 'ЕЩЕ РАЗ';
     overlay.classList.remove('hidden');
+}
+
+
+function handlePlayerHit() {
+    const currentHp = Math.max(0, Math.floor(Number(state.saveData?.hp) || 0));
+    if (currentHp > 0) {
+        state.saveData.hp = currentHp - 1;
+        if (hpEl) hpEl.textContent = state.saveData.hp;
+        lastHpText = String(state.saveData.hp);
+        const invSec = Number(state.gameConfig?.physics?.hitInvulnSec);
+        invulnTimer = Number.isFinite(invSec) ? Math.max(0, invSec) : 0.6;
+        ProjectStorage.writeSave(state.saveData).catch(() => {});
+        return false;
+    }
+    gameOver();
+    return true;
 }
 
 function getAvailableLanes() {
@@ -276,6 +297,12 @@ function loop(timestamp) {
         coinsEl.textContent = nextCoinsStr;
         lastCoinsText = nextCoinsStr;
     }
+    const nextHpStr = String(Math.max(0, Math.floor(Number(state.saveData.hp) || 0)));
+    if (hpEl && nextHpStr !== lastHpText) {
+        hpEl.textContent = nextHpStr;
+        lastHpText = nextHpStr;
+    }
+    if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
 
     const targetX = player.lane * wCfg.laneWidth;
     const lerpFactor = 1 - Math.pow(1 - Math.min(1, Math.max(0, phys.laneLerp)), step);
@@ -321,8 +348,10 @@ function loop(timestamp) {
                     state.sessionCoins++;
                     state.objects.splice(i, 1);
                     continue;
-                } else if (obj.kind === 'obstacle' && !sCfg.godMode) {
-                    return gameOver();
+                } else if (obj.kind === 'obstacle' && !sCfg.godMode && invulnTimer <= 0) {
+                    state.objects.splice(i, 1);
+                    if (handlePlayerHit()) return;
+                    continue;
                 }
             }
         }
@@ -339,21 +368,21 @@ function loop(timestamp) {
         player,
         playerEnt,
         checkCollisionFn: checkCollision,
-        onGameOver: () => { battleEndedGame = true; gameOver(); },
+        onPlayerHit: () => { if (invulnTimer > 0) return false; if (handlePlayerHit()) { battleEndedGame = true; return true; } return false; },
         onScoreAdd: (pts) => { state.score += pts; }
     });
     if (battleEndedGame) return;
 
-    // Формируем список всех 3D-биллбордов для рендера в Three.js
+    const showPlayerBlink = invulnTimer <= 0 || Math.floor(invulnTimer * 18) % 2 === 0;
     const renderItems = [
-        {
+        ...(showPlayerBlink ? [{
             entityKey: playerStateKey,
             x: player.x,
             y: player.y,
             z: player.z,
             hasShadow: true,
             shadowRadius: 34
-        },
+        }] : []),
         ...state.objects.map(o => ({
             entityKey: o.entityKey,
             x: o.lane * wCfg.laneWidth,

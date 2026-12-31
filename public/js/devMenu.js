@@ -22,7 +22,7 @@ let glowViewport = null;
 let entGlowPicker = null;
 const schemaColorPickers = new Map();
 
-export function initDevMenu() {
+export function initDevMenu(onClose = null) {
     atlasCanvas = new AtlasCanvasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
     atlasManager = new AtlasFileManager(() => {
         atlasCanvas.drawAtlas();
@@ -91,7 +91,7 @@ export function initDevMenu() {
     buildSchemaSections('combat', 'combatSettingsContainer');
     buildSchemaSections('spawn', 'spawnSettingsContainer', () => livePreviews.renderSpawnViewport());
 
-    setupTabs();
+    setupTabs(onClose);
     initDevSubTabs((subId) => {
         if (subId === 'subEntAtlas') {
             atlasCanvas.drawAtlas();
@@ -227,7 +227,7 @@ function syncSchemaInputs() {
     if (hbEl) hbEl.checked = !!state.gameConfig.showHitboxes;
 }
 
-function setupTabs() {
+function setupTabs(onClose = null) {
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -261,6 +261,7 @@ function setupTabs() {
         livePreviews.stop();
         if (glowViewport) glowViewport.dispose();
         devModal.classList.add('hidden');
+        if (onClose) onClose();
     });
 }
 
@@ -548,10 +549,12 @@ function bindMiscEvents() {
     };
 
     bindTwoStepReset('resetProgressBtn', 'СБРОС SAVE.JSON', async () => {
-        state.saveData = { highScore: 0, coins: 0, runs: 0 };
+        state.saveData = { highScore: 0, coins: 0, runs: 0, hp: 0 };
         await ProjectStorage.writeSave(state.saveData);
         document.getElementById('highscore').textContent = 0;
         document.getElementById('coins').textContent = 0;
+        const hpEl = document.getElementById('hp');
+        if (hpEl) hpEl.textContent = 0;
     });
 
     bindTwoStepReset('resetConfigBtn', 'СБРОС CONFIG.JSON', async () => {

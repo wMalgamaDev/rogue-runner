@@ -197,7 +197,7 @@ function stepEnemyAttacks(dt, enemyEnt, playerZ, colDepth) {
     }
 }
 
-export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, onGameOver, onScoreAdd }) {
+export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, onPlayerHit, onScoreAdd }) {
     const cfg = state.gameConfig;
     const cCfg = cfg.combat || buildDefaultGroup('combat');
     const wCfg = cfg.world || buildDefaultGroup('world');
@@ -273,7 +273,9 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
                         onScoreAdd(25);
                         continue;
                     } else if (!sCfg.godMode) {
-                        return onGameOver();
+                        combat.projectiles.splice(i, 1);
+                        if (onPlayerHit && onPlayerHit()) return;
+                        continue;
                     } else {
                         combat.projectiles.splice(i, 1);
                         continue;

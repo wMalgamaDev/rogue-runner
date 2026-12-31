@@ -2,11 +2,13 @@ import { state, ensureFullConfig, loadAtlasImage } from './state.js';
 import { ProjectStorage } from './storage.js';
 import { initGameEngine, resizeGameCanvas } from './game.js';
 import { initDevMenu, refreshDevMenu } from './devMenu.js';
+import { initShop, normalizeSaveData } from './shop.js';
 
 const appShell = document.getElementById('appShell');
 const canvas = document.getElementById('gameCanvas');
 const highScoreEl = document.getElementById('highscore');
 const coinsEl = document.getElementById('coins');
+const hpEl = document.getElementById('hp');
 const startBtn = document.getElementById('startBtn');
 
 function handleResize() {
@@ -24,13 +26,21 @@ initGameEngine({
     scoreEl: document.getElementById('score'),
     highScoreEl,
     coinsEl,
+    hpEl,
     overlay: document.getElementById('overlay'),
     titleEl: document.getElementById('title'),
     statsEl: document.getElementById('stats'),
     startBtn
 });
 
-initDevMenu();
+const { refreshShop } = initShop({
+    onSaveUpdated: () => {
+        coinsEl.textContent = state.saveData.coins;
+        if (hpEl) hpEl.textContent = state.saveData.hp;
+    }
+});
+initDevMenu(() => refreshShop());
+
 
 startBtn.disabled = true;
 startBtn.textContent = 'ЗАГРУЗКА...';
@@ -40,7 +50,7 @@ Promise.all([
     ProjectStorage.loadConfig().catch(() => ({})),
     ProjectStorage.listAtlases().catch(() => ({ files: [] }))
 ]).then(([sData, rawCfg, atlasesRes]) => {
-    state.saveData = sData || { highScore: 0, coins: 0, runs: 0 };
+    state.saveData = normalizeSaveData(sData);
     state.gameConfig = ensureFullConfig(rawCfg || {});
     state.atlasFilesList = atlasesRes?.files || [];
 
@@ -50,6 +60,8 @@ Promise.all([
 
     highScoreEl.textContent = state.saveData.highScore;
     coinsEl.textContent = state.saveData.coins;
+    if (hpEl) hpEl.textContent = state.saveData.hp;
+    refreshShop();
 
     resizeGameCanvas();
     refreshDevMenu();

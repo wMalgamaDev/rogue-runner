@@ -51,7 +51,7 @@ async function boot() {
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     });
     if (!fs.existsSync(SAVE_FILE)) {
-        fs.writeFileSync(SAVE_FILE, JSON.stringify({ highScore: 0, coins: 0, runs: 0 }, null, 2));
+        fs.writeFileSync(SAVE_FILE, JSON.stringify({ highScore: 0, coins: 0, runs: 0, hp: 0 }, null, 2));
     }
     if (!fs.existsSync(CONFIG_FILE)) {
         fs.writeFileSync(CONFIG_FILE, JSON.stringify(DEFAULT_CONFIG, null, 2));
@@ -71,7 +71,10 @@ async function boot() {
             }
 
             if (urlPath === '/api/save') {
-                if (req.method === 'GET') return sendJson(res, 200, JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8')));
+                if (req.method === 'GET') {
+                    const rawSave = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
+                    return sendJson(res, 200, { highScore: 0, coins: 0, runs: 0, hp: 0, ...rawSave });
+                }
                 if (req.method === 'POST') {
                     fs.writeFileSync(SAVE_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
                     return sendJson(res, 200, { status: 'ok' });

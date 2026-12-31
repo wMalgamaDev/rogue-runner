@@ -121,7 +121,10 @@ export const SETTINGS_SCHEMA = {
         { section: 'Движение игрока', key: 'fastFall', label: 'Ускорение вниз (подкат)', type: 'number', min: 5, max: 80, step: 1, default: 26 },
         { section: 'Движение игрока', key: 'slideDuration', label: 'Длительность подката (кадры)', type: 'number', min: 5, max: 120, step: 1, default: 35 },
         { section: 'Движение игрока', key: 'laneLerp', label: 'Плавность перестроения', type: 'number', min: 0.05, max: 1, step: 0.05, default: 0.25 },
-        { section: 'Движение игрока', key: 'swipeThreshold', label: 'Порог свайпа (px)', type: 'number', min: 5, max: 100, step: 5, default: 25 }
+        { section: 'Движение игрока', key: 'swipeThreshold', label: 'Порог свайпа (px)', type: 'number', min: 5, max: 100, step: 5, default: 25 },
+        { section: 'Здоровье и магазин', key: 'lifePrice', label: 'Цена 1 жизни (монет)', type: 'number', min: 1, max: 100000, step: 5, default: 50 },
+        { section: 'Здоровье и магазин', key: 'maxLives', label: 'Макс. жизней (0 = без лимита)', type: 'number', min: 0, max: 99, step: 1, default: 5 },
+        { section: 'Здоровье и магазин', key: 'hitInvulnSec', label: 'Неуязвимость после удара (сек)', type: 'number', min: 0, max: 5, step: 0.1, default: 0.6 }
     ],
     spawn: [
         { section: 'Генерация трассы', key: 'spawnDist', label: 'Дистанция между рядами (px)', type: 'number', min: 200, max: 2000, step: 25, default: 650 },
