@@ -38,7 +38,10 @@
     "fastFall": 26,
     "slideDuration": 35,
     "laneLerp": 0.25,
-    "swipeThreshold": 25
+    "swipeThreshold": 25,
+    "lifePrice": 150,
+    "maxLives": 3,
+    "hitInvulnSec": 0.6
   },
   "spawn": {
     "spawnDist": 650,

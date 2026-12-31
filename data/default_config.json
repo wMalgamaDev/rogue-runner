@@ -1,0 +1,617 @@
+{
+  "atlasFile": "tiles.png",
+  "fps": 10,
+  "showHitboxes": false,
+  "world": {
+    "renderScale": 0.75,
+    "fov": 68,
+    "camHeight": 500,
+    "camZOffset": 800,
+    "camPitch": 10,
+    "camYaw": 0,
+    "camRoll": 0,
+    "camOffsetX": 0,
+    "camOffsetY": 0,
+    "maxZ": 3200,
+    "fogNear": 900,
+    "fogFar": 2200,
+    "laneWidth": 140,
+    "tileDepth": 140,
+    "wallHeight": 840,
+    "laneCount": 3,
+    "showWalls": true,
+    "showCeiling": true,
+    "randomTiles": true,
+    "tileSeed": 1337,
+    "bgColor": "#000000",
+    "fogColor": "#000000",
+    "ambientLight": 0.4,
+    "lightColor": "#ffffff"
+  },
+  "physics": {
+    "baseSpeed": 15,
+    "maxSpeed": 34,
+    "speedGrowth": 0.002,
+    "scoreMult": 0.05,
+    "jumpForce": 22,
+    "gravity": 1.3,
+    "fastFall": 26,
+    "slideDuration": 35,
+    "laneLerp": 0.25,
+    "swipeThreshold": 25,
+    "lifePrice": 150,
+    "maxLives": 3,
+    "hitInvulnSec": 0.6
+  },
+  "spawn": {
+    "spawnDist": 650,
+    "spawnSpeedScale": 1,
+    "doubleObsChance": 0.45,
+    "bonusChance": 0.8,
+    "collisionDepth": 25,
+    "shadowAlpha": 0.55,
+    "godMode": false,
+    "showFps": true,
+    "fullscreenOnStart": true
+  },
+  "combat": {
+    "encounterMinSec": 15,
+    "encounterMaxSec": 30,
+    "stopTilesBeforeEnemy": 7,
+    "stopSmoothness": 0.15,
+    "safeTilesBeforeEnemy": 6,
+    "reflectSpeedMult": 1.5,
+    "clearObstaclesOnBattle": true,
+    "hpBarWidth": 120,
+    "hpBarHeight": 14,
+    "hpBarOffsetY": 20
+  },
+  "attackPatterns": {
+    "pattern_wave_reflect": {
+      "label": "Волна + Сфера отражения",
+      "enemyKey": "",
+      "weight": 50,
+      "steps": [
+        {
+          "lane": "random",
+          "projectileKey": "proj_low",
+          "time": 0
+        },
+        {
+          "time": 0.5,
+          "lane": "random",
+          "projectileKey": "proj_low"
+        },
+        {
+          "lane": "random",
+          "projectileKey": "proj_reflect",
+          "time": 1
+        }
+      ],
+      "nextDelay": 0
+    },
+    "pattern_volley": {
+      "label": "Двойной залп по бокам",
+      "enemyKey": "enemy_guardian",
+      "weight": 40,
+      "steps": [
+        {
+          "lane": -1,
+          "projectileKey": "proj_low",
+          "time": 0
+        },
+        {
+          "lane": 1,
+          "projectileKey": "proj_low",
+          "time": 0
+        },
+        {
+          "lane": "random",
+          "projectileKey": "proj_reflect",
+          "time": 0.5
+        }
+      ]
+    },
+    "pattern_1798663842830": {
+      "label": "Диаг",
+      "enemyKey": "custom_enemy_1798663541142",
+      "weight": 50,
+      "steps": [
+        {
+          "lane": "random",
+          "projectileKey": "custom_projectile_1798663590127",
+          "time": 0,
+          "speed": 7
+        }
+      ]
+    }
+  },
+  "entities": {
+    "player_run": {
+      "label": "Игрок: Бег (run)",
+      "kind": "player",
+      "custom": false,
+      "spawnWeight": 0,
+      "scale": 1,
+      "drawW": 80,
+      "drawH": 105,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 45,
+      "hitH": 90,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "placementRules": [],
+      "glowColor": "#ad2470"
+    },
+    "player_jump": {
+      "label": "Игрок: Прыжок (jump)",
+      "kind": "player",
+      "custom": false,
+      "spawnWeight": 0,
+      "scale": 1,
+      "drawW": 80,
+      "drawH": 105,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 45,
+      "hitH": 85,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "placementRules": []
+    },
+    "player_slide": {
+      "label": "Игрок: Подкат (slide)",
+      "kind": "player",
+      "custom": false,
+      "spawnWeight": 0,
+      "scale": 1,
+      "drawW": 90,
+      "drawH": 55,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 50,
+      "hitH": 45,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "placementRules": []
+    },
+    "obstacle_block": {
+      "label": "Препятствие: Блок",
+      "kind": "obstacle",
+      "custom": false,
+      "spawnWeight": 40,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 140,
+      "hitH": 105,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 16,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "obstacle_tall": {
+      "label": "Препятствие: Стена",
+      "kind": "obstacle",
+      "custom": false,
+      "spawnWeight": 30,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 140,
+      "hitH": 140,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "obstacle_high": {
+      "label": "Препятствие: Балка",
+      "kind": "obstacle",
+      "custom": false,
+      "spawnWeight": 30,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 140,
+      "hitH": 70,
+      "hitX": 0,
+      "hitY": 4,
+      "frames": [
+        {
+          "x": 8,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "coin": {
+      "label": "Монетка",
+      "kind": "coin",
+      "custom": false,
+      "spawnWeight": 75,
+      "scale": 1,
+      "drawW": 50,
+      "drawH": 50,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 55,
+      "hitH": 55,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "placementRules": []
+    },
+    "floor_tile": {
+      "label": "Тайл пола (Базовый)",
+      "kind": "floor",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "wall_tile": {
+      "label": "Тайл стены (Базовый)",
+      "kind": "wall",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "ceiling_tile": {
+      "label": "Тайл потолка (Базовый)",
+      "kind": "ceiling",
+      "custom": false,
+      "spawnWeight": 100,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "custom_floor_1798659817539": {
+      "label": "Новый (ТАЙЛ ПОЛА)",
+      "kind": "floor",
+      "custom": true,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 0,
+          "y": 8,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "placementRules": []
+    },
+    "enemy_guardian": {
+      "label": "Страж Тоннеля",
+      "kind": "enemy",
+      "custom": false,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 170,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 110,
+      "hitH": 150,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "maxHp": 3,
+      "attackInterval": 1.4,
+      "projectileSpeed": 22,
+      "rewardCoins": 15,
+      "placementRules": [],
+      "patternKeys": [
+        "pattern_wave_reflect",
+        "pattern_volley"
+      ]
+    },
+    "proj_low": {
+      "label": "Снаряд: Низкий (прыжок)",
+      "kind": "projectile",
+      "custom": false,
+      "spawnWeight": 40,
+      "scale": 1,
+      "drawW": 90,
+      "drawH": 55,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 75,
+      "hitH": 45,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "projBehavior": "dodge",
+      "speedMult": 1,
+      "trajRules": [],
+      "placementRules": []
+    },
+    "proj_high": {
+      "label": "Снаряд: Высокий (подкат)",
+      "kind": "projectile",
+      "custom": false,
+      "spawnWeight": 40,
+      "scale": 1,
+      "drawW": 100,
+      "drawH": 60,
+      "drawX": 0,
+      "drawY": 55,
+      "hitW": 85,
+      "hitH": 55,
+      "hitX": 0,
+      "hitY": 1,
+      "frames": [],
+      "projBehavior": "dodge",
+      "speedMult": 1,
+      "trajRules": [],
+      "placementRules": []
+    },
+    "proj_reflect": {
+      "label": "Снаряд: Сфера (отразить!)",
+      "kind": "projectile",
+      "custom": false,
+      "spawnWeight": 45,
+      "scale": 1,
+      "drawW": 75,
+      "drawH": 75,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 70,
+      "hitH": 70,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "projBehavior": "reflect",
+      "speedMult": 1,
+      "trajRules": [],
+      "placementRules": []
+    },
+    "custom_enemy_1798663541142": {
+      "label": "Псионик",
+      "kind": "enemy",
+      "custom": true,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 170,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 110,
+      "hitH": 150,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "maxHp": 3,
+      "attackInterval": 1.4,
+      "projectileSpeed": 22,
+      "rewardCoins": 10,
+      "placementRules": []
+    },
+    "custom_projectile_1798663590127": {
+      "label": "Диагональ1",
+      "kind": "projectile",
+      "custom": true,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 75,
+      "drawH": 75,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 65,
+      "hitH": 60,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "projBehavior": "dodge",
+      "speedMult": 1,
+      "trajRules": [
+        {
+          "type": "tile_shift",
+          "everyTiles": 1,
+          "mode": "wrap",
+          "dir": 1
+        }
+      ],
+      "placementRules": []
+    },
+    "custom_decor_1798666128427": {
+      "label": "Факел",
+      "kind": "decor",
+      "custom": true,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 24,
+          "y": 0,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "glow": true,
+      "glowIntensity": 5,
+      "tilePlacement": "fixed",
+      "fixedEvery": 8,
+      "fixedOffset": 0,
+      "fixedPositions": "-1",
+      "fixedHeightTiles": 1,
+      "placementRules": [
+        {
+          "every": 8,
+          "offset": 0,
+          "positions": "-1",
+          "heightTiles": 3,
+          "flipX": false,
+          "flipY": false,
+          "angle": 0,
+          "glowX": -15,
+          "glowY": 45
+        },
+        {
+          "every": 8,
+          "offset": 0,
+          "positions": "2",
+          "heightTiles": 3,
+          "flipX": true,
+          "flipY": false,
+          "angle": 0,
+          "glowY": 45,
+          "glowX": -15
+        }
+      ],
+      "glowColor": "#993a62",
+      "glowY": 78,
+      "glowZ": 0,
+      "glowX": -27
+    },
+    "custom_decor_1798669661949": {
+      "label": "Паутина",
+      "kind": "decor",
+      "custom": true,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 140,
+      "drawH": 140,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 0,
+      "hitH": 0,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [
+        {
+          "x": 8,
+          "y": 8,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "glow": false,
+      "glowIntensity": 1,
+      "glowColor": "#ffe4a0",
+      "glowX": 0,
+      "glowY": 40,
+      "glowZ": 0,
+      "tilePlacement": "fixed",
+      "placementRules": [
+        {
+          "everyMin": 4,
+          "everyMax": 16,
+          "offset": 0,
+          "positions": "-1",
+          "heightTiles": 5,
+          "flipX": false,
+          "flipY": false,
+          "angle": 0,
+          "glowX": 0,
+          "glowY": 40,
+          "glowZ": 0
+        },
+        {
+          "everyMin": 4,
+          "everyMax": 16,
+          "offset": 0,
+          "positions": "2",
+          "heightTiles": 5,
+          "flipX": true,
+          "flipY": false,
+          "angle": 0,
+          "glowX": 0,
+          "glowY": 40,
+          "glowZ": 0
+        }
+      ]
+    }
+  }
+}

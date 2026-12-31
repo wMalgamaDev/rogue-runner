@@ -32,12 +32,14 @@
     ├── data/
     │   ├── save.json              # Прогресс игрока: { highScore, coins, runs, hp }
     │   ├── config.json            # Активный конфиг (world, physics, combat, spawn, entities, attackPatterns)
+│   ├── texts.json             # Все игровые тексты интерфейса (HUD, меню, Game Over, магазин)
     │   └── default_config.json    # Пользовательский эталон дефолтного конфига (задаётся из Dev-меню)
     ├── atlases/                   # Загруженные PNG/JPG/WEBP атласы текстур
     └── public/
         ├── index.html             # Портретный мобильный контейнер (9:16), HUD (+FPS), 5-вкладочное Dev-меню + importmap
         └── js/
             ├── schema.js          # ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ: ENTITY_KINDS, SETTINGS_SCHEMA, дефолты
+            ├── texts.js           # Единый словарь дефолтных текстов игры, функция t() и автоподстановка data-i18n
             ├── storage.js         # REST API клиент (/api/save, /api/config, /api/atlases...)
             ├── state.js           # Живое состояние игры и боя, загрузка атласа, ensureFullConfig()
             ├── threeTextures.js   # Нарезка пиксельных CanvasTexture (NearestFilter, 64x64 repeat) и фоллбэков
@@ -57,6 +59,7 @@
             ├── devPlacementEditor.js # Редактор правил фиксированной генерации по сетке (интервал, позиции, высота, Flip X/Y, угол, свет X/Y/Z)
             ├── devColorPicker.js   # Кастомный HSV+HEX колор-пикер без системных пресетов
             ├── devGlowViewport.js  # Вращаемый на 360° 3D-вьюпорт точки света рядом с настройками свечения
+            ├── devTextsEditor.js  # Редактор текстов интерфейса (data/texts.json) во вкладке СПАВН / UI
             ├── devUiLayout.js     # Управление подвкладками (сегментными переключателями) и сворачиванием 3D-вьюпортов в Dev-меню
             ├── devMenu.js         # Автогенерация 5 вкладок и аккордеонов из schema.js, редактор сущностей/врагов/снарядов, 2-шаговый сброс
             └── main.js            # Точка входа, ресайз по #appShell, загрузка save/config/atlases
@@ -64,6 +67,7 @@
 ## 4. Серверные API эндпоинты (`server.js`)
 * `GET /api/save`, `POST /api/save` — чтение/запись `data/save.json`.
 * `GET /api/config`, `POST /api/config` — чтение/запись `data/config.json` с авто-дополнением полей из `schema.js`.
+* `GET /api/texts`, `POST /api/texts` — чтение/запись `data/texts.json` с авто-дополнением ключей из `texts.js`.
 * `GET /api/default-config`, `POST /api/set-default-config` — чтение/запись пользовательского эталона `data/default_config.json`.
 * `GET /api/atlases` — список изображений в `atlases/`.
 * `POST /api/upload-atlas` — загрузка Base64 `{ filename, dataUrl }` в `atlases/`.

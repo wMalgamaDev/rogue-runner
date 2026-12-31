@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { buildDefaultConfig } from "./public/js/schema.js";
+import { buildDefaultTexts, ensureFullTexts } from "./public/js/texts.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -11,6 +12,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const THREE_DIR = path.join(__dirname, 'node_modules', 'three', 'build');
 
 const SAVE_FILE = path.join(DATA_DIR, 'save.json');
+const TEXTS_FILE = path.join(DATA_DIR, 'texts.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const DEFAULT_CONFIG_FILE = path.join(DATA_DIR, 'default_config.json');
 
@@ -50,11 +52,15 @@ async function boot() {
     [DATA_DIR, ATLAS_DIR].forEach(dir => {
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     });
+    if (!fs.existsSync(TEXTS_FILE)) {
+        fs.writeFileSync(TEXTS_FILE, JSON.stringify(buildDefaultTexts(), null, 2));
+    }
     if (!fs.existsSync(SAVE_FILE)) {
         fs.writeFileSync(SAVE_FILE, JSON.stringify({ highScore: 0, coins: 0, runs: 0, hp: 0 }, null, 2));
     }
     if (!fs.existsSync(CONFIG_FILE)) {
-        fs.writeFileSync(CONFIG_FILE, JSON.stringify(DEFAULT_CONFIG, null, 2));
+        const initCfg = fs.existsSync(DEFAULT_CONFIG_FILE) ? JSON.parse(fs.readFileSync(DEFAULT_CONFIG_FILE, 'utf8')) : DEFAULT_CONFIG;
+        fs.writeFileSync(CONFIG_FILE, JSON.stringify(initCfg, null, 2));
     }
 
     const server = http.createServer(async (req, res) => {
@@ -70,6 +76,21 @@ async function boot() {
                 }
             }
 
+            
+            if (urlPath === '/api/texts') {
+                if (req.method === 'GET') {
+                    const rawTexts = fs.existsSync(TEXTS_FILE) ? JSON.parse(fs.readFileSync(TEXTS_FILE, 'utf8')) : {};
+                    const merged = ensureFullTexts(rawTexts);
+                    fs.writeFileSync(TEXTS_FILE, JSON.stringify(merged, null, 2));
+                    return sendJson(res, 200, merged);
+                }
+                if (req.method === 'POST') {
+                    const merged = ensureFullTexts(JSON.parse(await readBody(req)));
+                    fs.writeFileSync(TEXTS_FILE, JSON.stringify(merged, null, 2));
+                    return sendJson(res, 200, { status: 'ok' });
+                }
+            }
+
             if (urlPath === '/api/save') {
                 if (req.method === 'GET') {
                     const rawSave = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
@@ -79,6 +100,17 @@ async function boot() {
                     fs.writeFileSync(SAVE_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
                     return sendJson(res, 200, { status: 'ok' });
                 }
+            }
+
+            
+            if (urlPath === '/api/default-config' && req.method === 'GET') {
+                const target = fs.existsSync(DEFAULT_CONFIG_FILE) ? DEFAULT_CONFIG_FILE : CONFIG_FILE;
+                return sendJson(res, 200, JSON.parse(fs.readFileSync(target, 'utf8')));
+            }
+
+            if (urlPath === '/api/set-default-config' && req.method === 'POST') {
+                fs.writeFileSync(DEFAULT_CONFIG_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
+                return sendJson(res, 200, { status: 'ok' });
             }
 
             if (urlPath === '/api/config') {

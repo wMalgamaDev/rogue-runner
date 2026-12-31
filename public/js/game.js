@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { ENTITY_KINDS, buildDefaultGroup, getWorldPpu } from './schema.js';
 import { ProjectStorage } from './storage.js';
+import { t } from './texts.js';
 import { TunnelRenderer } from './renderer3d.js';
 import { resetCombatState, isSpawningBlockedByEnemy, updateCombat, appendCombatRenderItems } from './combat.js';
 import { spawnFixedGridRows } from './gridSpawner.js';
@@ -83,9 +84,9 @@ async function gameOver() {
     if (hpEl) hpEl.textContent = state.saveData.hp ?? 0;
     await ProjectStorage.writeSave(state.saveData);
 
-    titleEl.textContent = 'ИГРА ОКОНЧЕНА';
-    statsEl.textContent = `Счет: ${finalScore} | Монеты: ${state.sessionCoins} | Забегов: ${state.saveData.runs}`;
-    startBtn.textContent = 'ЕЩЕ РАЗ';
+    titleEl.textContent = t('gameover_title');
+    statsEl.textContent = t('gameover_stats', { score: finalScore, coins: state.sessionCoins, runs: state.saveData.runs });
+    startBtn.textContent = t('gameover_retry');
     overlay.classList.remove('hidden');
 }
 

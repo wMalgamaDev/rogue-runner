@@ -3,6 +3,7 @@ import { ProjectStorage } from './storage.js';
 import { initGameEngine, resizeGameCanvas } from './game.js';
 import { initDevMenu, refreshDevMenu } from './devMenu.js';
 import { initShop, normalizeSaveData } from './shop.js';
+import { ensureFullTexts, applyStaticTexts, t } from './texts.js';
 
 const appShell = document.getElementById('appShell');
 const canvas = document.getElementById('gameCanvas');
@@ -43,15 +44,18 @@ initDevMenu(() => refreshShop());
 
 
 startBtn.disabled = true;
-startBtn.textContent = 'ЗАГРУЗКА...';
+startBtn.textContent = t('menu_loading');
 
 Promise.all([
-    ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0 })),
+    ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0, hp: 0 })),
     ProjectStorage.loadConfig().catch(() => ({})),
+    ProjectStorage.loadTexts().catch(() => ({})),
     ProjectStorage.listAtlases().catch(() => ({ files: [] }))
-]).then(([sData, rawCfg, atlasesRes]) => {
+]).then(([sData, rawCfg, rawTexts, atlasesRes]) => {
     state.saveData = normalizeSaveData(sData);
     state.gameConfig = ensureFullConfig(rawCfg || {});
+    state.texts = ensureFullTexts(rawTexts || {});
+    applyStaticTexts();
     state.atlasFilesList = atlasesRes?.files || [];
 
     if (!state.gameConfig.atlasFile && state.atlasFilesList.length > 0) {
@@ -68,5 +72,5 @@ Promise.all([
     loadAtlasImage(state.gameConfig.atlasFile, () => refreshDevMenu());
 
     startBtn.disabled = false;
-    startBtn.textContent = 'ИГРАТЬ';
+    startBtn.textContent = t('menu_play');
 });

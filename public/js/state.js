@@ -3,6 +3,7 @@ import { buildDefaultConfig, buildDefaultGroup } from './schema.js';
 export const state = {
     saveData: { highScore: 0, coins: 0, runs: 0, hp: 0 },
     gameConfig: null,
+    texts: null,
     atlasFilesList: [],
     atlasImage: null,
     atlasLoaded: false,

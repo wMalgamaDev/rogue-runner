@@ -10,6 +10,7 @@ import { PlacementRulesEditor } from './devPlacementEditor.js';
 import { mountCustomColorPicker } from './devColorPicker.js';
 import { GlowOrbitViewport } from './devGlowViewport.js';
 import { initDevSubTabs, switchToSubTab } from './devUiLayout.js';
+import { buildTextsEditor } from './devTextsEditor.js';
 
 let selectedEntityKey = 'player_run';
 let atlasManager = null;
@@ -20,6 +21,7 @@ let projTrajEditor = null;
 let placementEditor = null;
 let glowViewport = null;
 let entGlowPicker = null;
+let textsEditor = null;
 const schemaColorPickers = new Map();
 
 export function initDevMenu(onClose = null) {
@@ -90,6 +92,7 @@ export function initDevMenu(onClose = null) {
     buildSchemaSections('physics', 'physicsSettingsContainer');
     buildSchemaSections('combat', 'combatSettingsContainer');
     buildSchemaSections('spawn', 'spawnSettingsContainer', () => livePreviews.renderSpawnViewport());
+    textsEditor = buildTextsEditor('textsEditorContainer', onClose);
 
     setupTabs(onClose);
     initDevSubTabs((subId) => {
@@ -117,6 +120,7 @@ export function refreshDevMenu() {
     atlasManager.renderSelect();
     populateEntitySelect();
     syncSchemaInputs();
+    if (textsEditor) textsEditor.refresh();
     if (patternEditor) patternEditor.refresh();
 }
 
@@ -515,6 +519,7 @@ function bindMiscEvents() {
     const saveBtn = document.getElementById('saveDevBtn');
     saveBtn.addEventListener('click', async () => {
         await ProjectStorage.writeConfig(state.gameConfig);
+        if (state.texts) await ProjectStorage.writeTexts(state.texts);
         saveBtn.textContent = 'СОХРАНЕНО В CONFIG.JSON!';
         setTimeout(() => { saveBtn.textContent = 'СОХРАНИТЬ ВСЁ В CONFIG.JSON'; }, 1400);
     });

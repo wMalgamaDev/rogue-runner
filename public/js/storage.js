@@ -1,4 +1,14 @@
 export const ProjectStorage = {
+        async loadTexts() {
+        return (await fetch('/api/texts')).json();
+    },
+    async writeTexts(texts) {
+        await fetch('/api/texts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(texts)
+        });
+    },
     async loadSave() {
         return (await fetch('/api/save')).json();
     },

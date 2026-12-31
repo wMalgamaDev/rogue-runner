@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { buildDefaultGroup } from './schema.js';
 import { ProjectStorage } from './storage.js';
+import { t } from './texts.js';
 
 export function normalizeSaveData(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
@@ -45,13 +46,13 @@ export function initShop({ onSaveUpdated }) {
         if (buyHpBtn) {
             buyHpBtn.disabled = coins < price || reachedMax;
             buyHpBtn.textContent = reachedMax
-                ? 'МАКСИМУМ HP'
-                : `КУПИТЬ +1 HP (${price} МОНЕТ)`;
+                ? t('shop_max_hp_btn')
+                : t('shop_buy_hp_btn', { price });
         }
         if (statusEl) {
-            if (reachedMax) statusEl.textContent = 'Достигнут лимит жизней.';
-            else if (coins < price) statusEl.textContent = `Не хватает монет (нужно ${price}).`;
-            else statusEl.textContent = 'Доп. жизнь спасает от столкновения без остановки бега.';
+            if (reachedMax) statusEl.textContent = t('shop_msg_max');
+            else if (coins < price) statusEl.textContent = t('shop_msg_no_coins', { price });
+            else statusEl.textContent = t('shop_msg_hint');
         }
     }
 
@@ -75,7 +76,7 @@ export function initShop({ onSaveUpdated }) {
         await ProjectStorage.writeSave(state.saveData);
         if (onSaveUpdated) onSaveUpdated();
         refreshShop();
-        if (statusEl) statusEl.textContent = 'Куплена +1 жизнь! Сохранено.';
+        if (statusEl) statusEl.textContent = t('shop_msg_bought');
     });
 
     return { refreshShop };
