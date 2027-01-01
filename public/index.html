@@ -14,12 +14,12 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
         body, html {
-            width: 100%; height: 100dvh; overflow: hidden; background: #050505;
+            width: 100%; height: var(--app-h, 100dvh); overflow: hidden; background: #050505;
             color: #e5e5e5; font-family: monospace; touch-action: none;
             display: flex; justify-content: center; align-items: center;
         }
         #appShell {
-            position: relative; width: 100%; height: 100dvh; max-width: calc(100dvh * 9 / 16);
+            position: relative; width: 100%; height: var(--app-h, 100dvh); max-width: calc(var(--app-h, 100dvh) * 9 / 16);
             background: #000; overflow: hidden; border-left: 1px solid #262626; border-right: 1px solid #262626;
         }
         canvas#gameCanvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -58,7 +58,7 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
         .subtab-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #181818; padding: 3px; border-radius: 5px; border: 1px solid #2b2b2b; margin-bottom: 8px; }
         .subtab-btn { padding: 6px 4px; font-size: 11px; font-family: monospace; font-weight: bold; background: transparent; color: #8c8c8c; border: none; border-radius: 4px; cursor: pointer; }
         .subtab-btn.active { background: #2e2e2e; color: #f5f5f5; }
-        .dev-body { flex: 1; overflow-y: auto; touch-action: pan-y; padding-right: 2px; }
+        .dev-body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding-right: 2px; }
         .dev-section, details.dev-accordion { background: #1a1a1a; padding: 9px; border-radius: 6px; margin-bottom: 8px; border: 1px solid #2d2d2d; }
         .dev-section h3, details.dev-accordion > summary { font-size: 11px; color: #c4c4c4; text-transform: uppercase; font-weight: bold; list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
         .dev-section h3 { margin-bottom: 7px; }
@@ -86,7 +86,7 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
         .frame-coords input { padding: 4px; font-size: 11px; text-align: center; }
         .live-viewport { aspect-ratio: 9 / 16; height: 230px; width: auto; max-width: 100%; background: #080808; border: 1px solid #404040; border-radius: 5px; display: block; margin: 0 auto 6px; }
         #entityPreviewCanvas { background: #0d0d0d; border: 1px solid #3a3a3a; border-radius: 5px; display: block; margin: 0 auto; image-rendering: pixelated; }
-        .dev-footer { padding-top: 6px; border-top: 1px solid #2b2b2b; }
+        .dev-footer { flex-shrink: 0; padding-top: 6px; border-top: 1px solid #2b2b2b; }
     </style>
 </head>
 <body>

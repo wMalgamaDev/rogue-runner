@@ -14,14 +14,28 @@ const hpEl = document.getElementById('hp');
 const startBtn = document.getElementById('startBtn');
 
 function handleResize() {
-    const rect = appShell ? appShell.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+    const vh = Math.floor(window.visualViewport?.height || window.innerHeight);
+    if (vh > 0) {
+        document.documentElement.style.setProperty('--app-h', `${vh}px`);
+    }
+    const rect = appShell ? appShell.getBoundingClientRect() : { width: window.innerWidth, height: vh };
     state.width = Math.max(1, Math.floor(rect.width));
     state.height = Math.max(1, Math.floor(rect.height));
     resizeGameCanvas();
 }
 
-window.addEventListener('resize', handleResize);
-handleResize();
+function scheduleViewportSync() {
+    handleResize();
+    requestAnimationFrame(handleResize);
+    setTimeout(handleResize, 120);
+    setTimeout(handleResize, 320);
+}
+
+window.addEventListener('resize', scheduleViewportSync);
+window.addEventListener('orientationchange', scheduleViewportSync);
+document.addEventListener('fullscreenchange', scheduleViewportSync);
+window.visualViewport?.addEventListener('resize', scheduleViewportSync);
+scheduleViewportSync();
 
 initGameEngine({
     canvas,
