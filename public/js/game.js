@@ -250,25 +250,20 @@ function tryTapDestructible() {
 
 function setupControls() {
     let touchStartX = 0, touchStartY = 0;
+    let touchIgnored = false;
     let lastTouchTime = 0;
-    let tapConsumed = false;
 
     window.addEventListener('touchstart', e => {
         lastTouchTime = Date.now();
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
-        tapConsumed = false;
-        if (!state.isPlaying) return;
-        if (e.target && e.target.closest('button, #devModal, #pauseModal, #shopModal, #overlay')) return;
-        if (tryTapDestructible()) {
-            tapConsumed = true;
-        }
+        touchIgnored = Boolean(e.target && e.target.closest('button, #devModal, #pauseModal, #shopModal, #overlay'));
     }, { passive: true });
 
     window.addEventListener('touchend', e => {
         lastTouchTime = Date.now();
-        if (tapConsumed) {
-            tapConsumed = false;
+        if (touchIgnored) {
+            touchIgnored = false;
             return;
         }
         if (!state.isPlaying) return;
@@ -279,7 +274,10 @@ function setupControls() {
         const endY = e.changedTouches[0].clientY;
         const dx = endX - touchStartX;
         const dy = endY - touchStartY;
-        if (Math.abs(dx) < phys.swipeThreshold && Math.abs(dy) < phys.swipeThreshold) return;
+        if (Math.abs(dx) < phys.swipeThreshold && Math.abs(dy) < phys.swipeThreshold) {
+            tryTapDestructible();
+            return;
+        }
 
         if (Math.abs(dx) > Math.abs(dy)) {
             if (dx > 0 && state.player.lane < maxLane) state.player.lane++;
