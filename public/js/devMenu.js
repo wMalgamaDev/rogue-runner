@@ -1,8 +1,9 @@
 import { FontFileManager } from './fontLoader.js';
-import { state, ensureFullConfig } from './state.js';
+import { state } from './state.js';
 import { pauseGame, isRunActive } from './game.js';
-import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultConfig } from './schema.js';
-import { ProjectStorage } from './storage.js';
+import { ENTITY_KINDS, createEntityTemplate } from './schema.js';
+import { buildSchemaSections, syncSchemaInputs } from './devSchemaForm.js';
+import { bindDevStorageActions } from './devStorageActions.js';
 import { AtlasFileManager } from './devAtlasManager.js';
 import { AtlasCanvasEditor } from './devAtlasCanvas.js';
 import { DevLivePreviews } from './devPreviews.js';
@@ -25,7 +26,6 @@ let placementEditor = null;
 let glowViewport = null;
 let entGlowPicker = null;
 let textsEditor = null;
-const schemaColorPickers = new Map();
 
 export function initDevMenu(onClose = null) {
     atlasCanvas = new AtlasCanvasEditor(() => state.gameConfig?.entities[selectedEntityKey]);
@@ -116,7 +116,13 @@ export function initDevMenu(onClose = null) {
     });
     bindEntityEvents();
     attachPixelSteppers();
-    bindMiscEvents();
+    bindDevStorageActions({
+        onConfigReset: () => {
+            refreshDevMenu();
+            livePreviews.renderWorldViewport();
+            livePreviews.renderSpawnViewport();
+        }
+    });
 }
 
 export function refreshDevMenu() {
@@ -140,100 +146,6 @@ function buildKindSelect() {
         opt.textContent = meta.optionLabel;
         sel.appendChild(opt);
     }
-}
-
-function buildSchemaSections(groupName, containerId, onChange = null) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    container.innerHTML = '';
-
-    const sections = new Map();
-    for (const item of SETTINGS_SCHEMA[groupName]) {
-        if (!sections.has(item.section)) sections.set(item.section, []);
-        sections.get(item.section).push(item);
-    }
-
-    for (const [secTitle, items] of sections.entries()) {
-        const secEl = document.createElement('details');
-        secEl.className = 'dev-accordion';
-        secEl.open = true;
-        secEl.innerHTML = `<summary>${secTitle}</summary><div class="grid-2"></div>`;
-        const grid = secEl.querySelector('.grid-2');
-
-        for (const item of items) {
-            const field = document.createElement('div');
-            field.className = 'field';
-            const inputId = `cfg_${groupName}_${item.key}`;
-
-            if (item.type === 'checkbox') {
-                field.style.justifyContent = 'center';
-                field.innerHTML = `<label style="font-size:12px;display:flex;align-items:center;gap:6px;margin-top:12px;">
-                    <input type="checkbox" id="${inputId}"> ${item.label}
-                </label>`;
-            } else if (item.type === 'select') {
-                const opts = item.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
-                field.innerHTML = `<span>${item.label}:</span><select id="${inputId}">${opts}</select>`;
-            } else if (item.type === 'color') {
-                field.style.gridColumn = 'span 2';
-                field.innerHTML = `<span>${item.label}:</span><div id="${inputId}_cp"></div>`;
-                const cpHost = field.querySelector(`#${inputId}_cp`);
-                const picker = mountCustomColorPicker(cpHost, item.default || '#000000', (hex) => {
-                    state.gameConfig[groupName][item.key] = hex;
-                    if (onChange) onChange();
-                });
-                schemaColorPickers.set(inputId, picker);
-                grid.appendChild(field);
-                continue;
-            } else {
-                field.innerHTML = `<span>${item.label}:</span><input type="text" inputmode="decimal" id="${inputId}">`;
-            }
-
-            grid.appendChild(field);
-
-            const el = field.querySelector('input, select');
-            const applyValue = (finalize = false) => {
-                let val;
-                if (item.type === 'checkbox') val = el.checked;
-                else if (item.type === 'color') val = el.value;
-                else if (item.type === 'select') val = isNaN(Number(el.value)) ? el.value : Number(el.value);
-                else {
-                    const raw = String(el.value).trim().replace(',', '.');
-                    if (!finalize && (raw === '' || raw === '-' || raw === '.' || raw === '-.')) return;
-                    const parsed = parseFloat(raw);
-                    val = Number.isNaN(parsed) ? (item.default ?? 0) : parsed;
-                    if (finalize) el.value = val;
-                }
-
-                state.gameConfig[groupName][item.key] = val;
-                if (onChange) onChange();
-            };
-
-            el.addEventListener(item.type === 'checkbox' ? 'change' : 'input', () => applyValue(false));
-            if (item.type === 'number') {
-                el.addEventListener('change', () => applyValue(true));
-                el.addEventListener('blur', () => applyValue(true));
-            }
-        }
-        container.appendChild(secEl);
-    }
-}
-
-function syncSchemaInputs() {
-    for (const [groupName, items] of Object.entries(SETTINGS_SCHEMA)) {
-        for (const item of items) {
-            const el = document.getElementById(`cfg_${groupName}_${item.key}`);
-            if (!el) continue;
-            const val = state.gameConfig[groupName][item.key];
-            if (item.type === 'color') {
-                schemaColorPickers.get(`cfg_${groupName}_${item.key}`)?.setValue(val || item.default || '#000000');
-            } else if (item.type === 'checkbox') el.checked = !!val;
-            else el.value = val;
-        }
-    }
-    const fpsEl = document.getElementById('cfgFps');
-    if (fpsEl) fpsEl.value = state.gameConfig.fps;
-    const hbEl = document.getElementById('cfgShowHitboxes');
-    if (hbEl) hbEl.checked = !!state.gameConfig.showHitboxes;
 }
 
 function setupTabs(onClose = null) {
@@ -544,84 +456,6 @@ function bindEntityEvents() {
                 glowViewport.render();
             }
         });
-    });
-}
-
-function bindMiscEvents() {
-    document.getElementById('cfgFps').addEventListener('input', e => {
-        state.gameConfig.fps = Math.max(1, parseInt(e.target.value, 10) || 10);
-    });
-
-    document.getElementById('cfgShowHitboxes').addEventListener('change', e => {
-        state.gameConfig.showHitboxes = e.target.checked;
-    });
-
-    const saveBtn = document.getElementById('saveDevBtn');
-    saveBtn.addEventListener('click', async () => {
-        await ProjectStorage.writeConfig(state.gameConfig);
-        if (state.texts) await ProjectStorage.writeTexts(state.texts);
-        saveBtn.textContent = 'СОХРАНЕНО В CONFIG.JSON!';
-        setTimeout(() => { saveBtn.textContent = 'СОХРАНИТЬ ВСЁ В CONFIG.JSON'; }, 1400);
-    });
-
-    const bindTwoStepReset = (btnId, defaultLabel, onConfirm) => {
-        const btn = document.getElementById(btnId);
-        let armed = false;
-        let timer = null;
-        btn.addEventListener('click', async () => {
-            if (!armed) {
-                armed = true;
-                btn.textContent = 'ПОДТВЕРДИТЬ СБРОС?';
-                timer = setTimeout(() => {
-                    armed = false;
-                    btn.textContent = defaultLabel;
-                }, 3000);
-                return;
-            }
-            clearTimeout(timer);
-            armed = false;
-            btn.textContent = 'СБРАСЫВАЕМ...';
-            try {
-                await onConfirm();
-                btn.textContent = 'ГОТОВО!';
-            } catch (err) {
-                console.error(err);
-                btn.textContent = 'ОШИБКА!';
-            } finally {
-                setTimeout(() => { btn.textContent = defaultLabel; }, 1200);
-            }
-        });
-    };
-
-    bindTwoStepReset('resetProgressBtn', 'СБРОС SAVE.JSON', async () => {
-        state.saveData = { highScore: 0, coins: 0, runs: 0, hp: 0 };
-        await ProjectStorage.writeSave(state.saveData);
-        document.getElementById('highscore').textContent = 0;
-        document.getElementById('coins').textContent = 0;
-        const hpEl = document.getElementById('hp');
-        if (hpEl) hpEl.textContent = 0;
-    });
-
-    bindTwoStepReset('resetConfigBtn', 'СБРОС CONFIG.JSON', async () => {
-        const keepAtlas = state.gameConfig?.atlasFile || '';
-        const keepFont = state.gameConfig?.fontFile || '';
-        const keepFontScale = state.gameConfig?.fontScale ?? 100;
-        let customDef = null; try { customDef = await ProjectStorage.readDefaultConfig(); } catch (_) {}
-        const fresh = ensureFullConfig(customDef || buildDefaultConfig());
-        if (!fresh.atlasFile) fresh.atlasFile = keepAtlas;
-        if (!fresh.fontFile) fresh.fontFile = keepFont;
-        fresh.fontScale = keepFontScale;
-        state.gameConfig = fresh;
-        state.textureRevision++;
-        await ProjectStorage.writeConfig(state.gameConfig);
-        refreshDevMenu();
-        livePreviews.renderWorldViewport();
-        livePreviews.renderSpawnViewport();
-    });
-
-    bindTwoStepReset('setDefaultConfigBtn', '★ ЗАДАТЬ ТЕКУЩИЙ КОНФИГ КАК ДЕФОЛТ', async () => {
-        await ProjectStorage.writeConfig(state.gameConfig);
-        await ProjectStorage.writeDefaultConfig(state.gameConfig);
     });
 }
 

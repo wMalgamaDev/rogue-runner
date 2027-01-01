@@ -1,7 +1,7 @@
 {
   "atlasFile": "tiles.png",
   "fps": 10,
-  "showHitboxes": true,
+  "showHitboxes": false,
   "world": {
     "renderScale": 0.75,
     "fov": 68,
@@ -52,7 +52,8 @@
     "shadowAlpha": 0.55,
     "godMode": false,
     "showFps": true,
-    "fullscreenOnStart": true
+    "fullscreenOnStart": true,
+    "devPort": 3000
   },
   "combat": {
     "encounterMinSec": 15,

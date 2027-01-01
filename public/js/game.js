@@ -1,10 +1,12 @@
 import { state } from './state.js';
-import { ENTITY_KINDS, buildDefaultGroup, getWorldPpu } from './schema.js';
+import { buildDefaultGroup } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { t } from './texts.js';
 import { TunnelRenderer } from './renderer3d.js';
 import { resetCombatState, isSpawningBlockedByEnemy, updateCombat, appendCombatRenderItems } from './combat.js';
 import { spawnFixedGridRows } from './gridSpawner.js';
+import { setupControls } from './input.js';
+import { spawnRow, getPlayerStateKey, checkCollision } from './spawnerAndCollision.js';
 
 let mainRenderer = null;
 let scoreEl, highScoreEl, coinsEl, hpEl, overlay, titleEl, statsEl, startBtn;
@@ -28,7 +30,7 @@ export function initGameEngine(elements) {
     mainRenderer = new TunnelRenderer(elements.canvas);
     resizeGameCanvas();
 
-    setupControls();
+    setupControls({ onPause: pauseGame, onResume: resumeGame, getPauseModal: () => pauseModal });
     startBtn.addEventListener('click', () => {
         if (state.gameConfig?.spawn?.fullscreenOnStart !== false && !document.fullscreenElement) {
             const el = document.documentElement;
@@ -151,209 +153,6 @@ function handlePlayerHit() {
     }
     gameOver();
     return true;
-}
-
-function getAvailableLanes() {
-    const count = (state.gameConfig?.world || buildDefaultGroup('world')).laneCount || 3;
-    return count === 5 ? [-2, -1, 0, 1, 2] : [-1, 0, 1];
-}
-
-function pickWeightedEntity(entries) {
-    const valid = entries.filter(([, ent]) => (ent.spawnWeight || 0) > 0);
-    if (valid.length === 0) return null;
-    const total = valid.reduce((sum, [, ent]) => sum + ent.spawnWeight, 0);
-    let roll = Math.random() * total;
-    for (const [key, ent] of valid) {
-        roll -= ent.spawnWeight;
-        if (roll <= 0) return { key, ent };
-    }
-    const [lastKey, lastEnt] = valid[valid.length - 1];
-    return { key: lastKey, ent: lastEnt };
-}
-
-function isEntityAllowedInCombat(e) {
-    return typeof e.spawnDuringCombat === 'boolean' ? e.spawnDuringCombat : (e.kind === 'decor');
-}
-
-function spawnRow(combatMode = false) {
-    const wCfg = state.gameConfig.world;
-    const sCfg = state.gameConfig.spawn;
-
-    const lanes = getAvailableLanes().sort(() => Math.random() - 0.5);
-    const allEntities = Object.entries(state.gameConfig.entities);
-
-    const obstacles = allEntities.filter(([, e]) =>
-        e.kind === 'obstacle' && e.tilePlacement !== 'fixed' && (!combatMode || isEntityAllowedInCombat(e))
-    );
-    const laneExtras = allEntities.filter(([, e]) => {
-        const meta = ENTITY_KINDS[e.kind];
-        return meta && !meta.isSurface && e.tilePlacement !== 'fixed'
-            && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile'
-            && (!combatMode || isEntityAllowedInCombat(e));
-    });
-
-    const maxObs = obstacles.length === 0 ? 0 : Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
-    for (let i = 0; i < maxObs; i++) {
-        const picked = pickWeightedEntity(obstacles);
-        if (picked) {
-            state.objects.push({ kind: picked.ent.kind, entityKey: picked.key, lane: lanes[i], z: (wCfg.maxZ || 2200) + 120 });
-        }
-    }
-
-    const freeLane = lanes[maxObs];
-    if (freeLane !== undefined && laneExtras.length > 0) {
-        const pickedExtra = pickWeightedEntity(laneExtras);
-        if (pickedExtra && Math.random() < sCfg.bonusChance) {
-            state.objects.push({
-                kind: pickedExtra.ent.kind,
-                entityKey: pickedExtra.key,
-                lane: freeLane,
-                z: (wCfg.maxZ || 2200) + 120
-            });
-        }
-    }
-}
-
-function tryTapDestructible() {
-    if (!state.isPlaying || !state.gameConfig) return false;
-    const wCfg = state.gameConfig.world || buildDefaultGroup('world');
-    const tileD = Math.max(1, Number(wCfg.tileDepth) || 140);
-    const playerLane = state.player.lane;
-    const playerZ = state.player.z;
-
-    let bestIndex = -1;
-    let bestZ = Infinity;
-
-    for (let i = 0; i < state.objects.length; i++) {
-        const o = state.objects[i];
-        if (o.kind !== 'destructible' || o.lane !== playerLane) continue;
-        const ent = state.gameConfig.entities[o.entityKey];
-        const maxDist = Math.max(0.5, Number(ent?.tapTiles) || 5) * tileD;
-        if (o.z >= playerZ - 20 && o.z <= playerZ + maxDist && o.z < bestZ) {
-            bestZ = o.z;
-            bestIndex = i;
-        }
-    }
-
-    if (bestIndex === -1) return false;
-
-    const target = state.objects[bestIndex];
-    const ent = state.gameConfig.entities[target.entityKey];
-    state.objects.splice(bestIndex, 1);
-
-    const coinsGain = Math.max(0, Math.round(Number(ent?.rewardCoins) || 0));
-    const scoreGain = Math.max(0, Number(ent?.rewardScore) || 0);
-    if (coinsGain > 0) state.sessionCoins += coinsGain;
-    if (scoreGain > 0) state.score += scoreGain;
-    return true;
-}
-
-function setupControls() {
-    let touchStartX = 0, touchStartY = 0;
-    let touchIgnored = false;
-    let lastTouchTime = 0;
-
-    window.addEventListener('touchstart', e => {
-        lastTouchTime = Date.now();
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-        touchIgnored = Boolean(e.target && e.target.closest('button, #devModal, #pauseModal, #shopModal, #overlay'));
-    }, { passive: true });
-
-    window.addEventListener('touchend', e => {
-        lastTouchTime = Date.now();
-        if (touchIgnored) {
-            touchIgnored = false;
-            return;
-        }
-        if (!state.isPlaying) return;
-        const phys = state.gameConfig.physics;
-        const maxLane = Math.floor((state.gameConfig.world.laneCount || 3) / 2);
-
-        const endX = e.changedTouches[0].clientX;
-        const endY = e.changedTouches[0].clientY;
-        const dx = endX - touchStartX;
-        const dy = endY - touchStartY;
-        if (Math.abs(dx) < phys.swipeThreshold && Math.abs(dy) < phys.swipeThreshold) {
-            tryTapDestructible();
-            return;
-        }
-
-        if (Math.abs(dx) > Math.abs(dy)) {
-            if (dx > 0 && state.player.lane < maxLane) state.player.lane++;
-            if (dx < 0 && state.player.lane > -maxLane) state.player.lane--;
-        } else {
-            if (dy < 0) jump();
-            if (dy > 0) slide();
-        }
-    });
-
-    window.addEventListener('mousedown', e => {
-        if (Date.now() - lastTouchTime < 500) return;
-        if (!state.isPlaying || e.button !== 0) return;
-        if (e.target && e.target.closest('button, #devModal, #pauseModal, #shopModal, #overlay')) return;
-        tryTapDestructible();
-    });
-
-    window.addEventListener('keydown', e => {
-        if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') {
-            const devModal = document.getElementById('devModal');
-            if (devModal && !devModal.classList.contains('hidden')) return;
-            if (state.isPlaying) pauseGame();
-            else if (pauseModal && !pauseModal.classList.contains('hidden')) resumeGame();
-            return;
-        }
-        if (!state.isPlaying) return;
-        const maxLane = Math.floor((state.gameConfig.world.laneCount || 3) / 2);
-        if (e.key === 'ArrowLeft' && state.player.lane > -maxLane) state.player.lane--;
-        if (e.key === 'ArrowRight' && state.player.lane < maxLane) state.player.lane++;
-        if (e.key === 'ArrowUp' || e.key === ' ') jump();
-        if (e.key === 'ArrowDown') slide();
-    });
-}
-
-function jump() {
-    const phys = state.gameConfig.physics;
-    if (!state.player.isJumping) {
-        state.player.vy = phys.jumpForce;
-        state.player.isJumping = true;
-        state.player.slideTimer = 0;
-    }
-}
-
-function slide() {
-    const phys = state.gameConfig.physics;
-    if (state.player.isJumping) state.player.vy = -phys.fastFall;
-    state.player.slideTimer = phys.slideDuration;
-}
-
-function getPlayerStateKey() {
-    if (state.player.isJumping) return 'player_jump';
-    if (state.player.slideTimer > 0) return 'player_slide';
-    return 'player_run';
-}
-
-function checkCollision(pX, pY, pEnt, oX, oEnt, oY = 0) {
-    const meta = ENTITY_KINDS[oEnt?.kind];
-    if (!pEnt || !oEnt || !meta?.hasHitbox || oEnt.hitW <= 0 || oEnt.hitH <= 0) return false;
-
-    const ppu = getWorldPpu(state.gameConfig);
-    const pScale = pEnt.scale || 1;
-    const oScale = oEnt.scale || 1;
-
-    const pCenterX = pX + (pEnt.hitX || 0) * ppu * pScale;
-    const pLeft = pCenterX - (pEnt.hitW * pScale) / 2;
-    const pRight = pCenterX + (pEnt.hitW * pScale) / 2;
-    const pBottom = pY + (pEnt.hitY || 0) * ppu * pScale;
-    const pTop = pBottom + pEnt.hitH * pScale;
-
-    const oCenterX = oX + (oEnt.hitX || 0) * ppu * oScale;
-    const oLeft = oCenterX - (oEnt.hitW * oScale) / 2;
-    const oRight = oCenterX + (oEnt.hitW * oScale) / 2;
-    const oBottom = oY + (oEnt.hitY || 0) * ppu * oScale;
-    const oTop = oBottom + oEnt.hitH * oScale;
-
-    return pLeft < oRight && pRight > oLeft && pBottom < oTop && pTop > oBottom;
 }
 
 function loop(timestamp) {

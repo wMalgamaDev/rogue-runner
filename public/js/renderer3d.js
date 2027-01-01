@@ -3,6 +3,7 @@ import { state } from "./state.js";
 import { buildDefaultGroup, getWorldPpu } from "./schema.js";
 import { getAtlasFrameTexture, getFallbackSurfaceTexture, getFallbackBillboardTexture } from "./threeTextures.js";
 import { getRandomizedSurfaceTexture } from "./surfaceAtlas.js";
+import { RendererOverlays } from "./rendererOverlays.js";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -56,18 +57,7 @@ export class TunnelRenderer {
         this._lastFar = 0;
         this._lastViewSig = "";
 
-        this.spritePool = [];
-        this.shadowPool = [];
-        this.hitboxPool = [];
-        this.hpBarPool = [];
-        this.glowMarkerPool = [];
-        this.glowSphereGeo = new THREE.SphereGeometry(8, 10, 8);
-
-        this.shadowGeo = new THREE.CircleGeometry(1, 16);
-        this.shadowGeo.rotateX(-Math.PI / 2);
-        this.planeGeo = new THREE.PlaneGeometry(1, 1);
-        this.planeEdgesGeo = new THREE.EdgesGeometry(this.planeGeo);
-        this.boxEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+        this.overlays = new RendererOverlays(this.billboardGroup);
     }
 
     resize(width, height) {
@@ -288,65 +278,6 @@ export class TunnelRenderer {
         }
     }
 
-    acquireSprite(idx) {
-        if (!this.spritePool[idx]) {
-            const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, emissive: 0x000000 });
-            const mesh = new THREE.Mesh(this.planeGeo, mat);
-            this.billboardGroup.add(mesh);
-            this.spritePool[idx] = mesh;
-        }
-        this.spritePool[idx].visible = true;
-        return this.spritePool[idx];
-    }
-
-    acquireShadow(idx) {
-        if (!this.shadowPool[idx]) {
-            const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false });
-            const mesh = new THREE.Mesh(this.shadowGeo, mat);
-            this.billboardGroup.add(mesh);
-            this.shadowPool[idx] = mesh;
-        }
-        this.shadowPool[idx].visible = true;
-        return this.shadowPool[idx];
-    }
-
-    acquireHpBar(idx) {
-        if (!this.hpBarPool[idx]) {
-            const group = new THREE.Group();
-            const bgMesh = new THREE.Mesh(this.planeGeo, new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false, side: THREE.DoubleSide }));
-            const fillMesh = new THREE.Mesh(this.planeGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, depthTest: false, side: THREE.DoubleSide }));
-            fillMesh.position.z = 0.2;
-            group.add(bgMesh, fillMesh);
-            group.userData = { bgMesh, fillMesh };
-            this.billboardGroup.add(group);
-            this.hpBarPool[idx] = group;
-        }
-        this.hpBarPool[idx].visible = true;
-        return this.hpBarPool[idx];
-    }
-
-    acquireGlowMarker(idx) {
-        if (!this.glowMarkerPool[idx]) {
-            const mat = new THREE.MeshBasicMaterial({ color: 0xffe4a0, wireframe: true });
-            const mesh = new THREE.Mesh(this.glowSphereGeo, mat);
-            this.billboardGroup.add(mesh);
-            this.glowMarkerPool[idx] = mesh;
-        }
-        this.glowMarkerPool[idx].visible = true;
-        return this.glowMarkerPool[idx];
-    }
-
-    acquireHitbox(idx) {
-        if (!this.hitboxPool[idx]) {
-            const mat = new THREE.LineBasicMaterial({ color: 0xff3b3b });
-            const line = new THREE.LineSegments(this.planeEdgesGeo, mat);
-            this.billboardGroup.add(line);
-            this.hitboxPool[idx] = line;
-        }
-        this.hitboxPool[idx].visible = true;
-        return this.hitboxPool[idx];
-    }
-
     renderScene({ items, worldDistance, animTime, playerZ = 180, collisionZoneZ = null }) {
         const cfg = state.gameConfig;
         if (!cfg) return;
@@ -363,12 +294,8 @@ export class TunnelRenderer {
         this.updateCorridor(wCfg, worldDistance, animTime);
         this.updateCamera(wCfg, playerZ);
 
-        for (let i = 0; i < this.spritePool.length; i++) this.spritePool[i].visible = false;
-        for (let i = 0; i < this.shadowPool.length; i++) this.shadowPool[i].visible = false;
-        for (let i = 0; i < this.hitboxPool.length; i++) this.hitboxPool[i].visible = false;
-        for (let i = 0; i < this.hpBarPool.length; i++) this.hpBarPool[i].visible = false;
+        this.overlays.hideAll();
         for (let i = 0; i < this.pointLights.length; i++) this.pointLights[i].intensity = 0;
-        for (let i = 0; i < this.glowMarkerPool.length; i++) this.glowMarkerPool[i].visible = false;
 
         if (collisionZoneZ !== null) {
             const roadW = wCfg.laneWidth * (wCfg.laneCount || 3);
@@ -398,14 +325,14 @@ export class TunnelRenderer {
             const wz = -item.z;
 
             if (item.hasShadow && (sCfg.shadowAlpha || 0) > 0) {
-                const sh = this.acquireShadow(shIdx++);
+                const sh = this.overlays.acquireShadow(shIdx++);
                 const r = item.shadowRadius || 32;
                 sh.scale.set(r, 1, r * 0.45);
                 sh.position.set(wx, 0.5, wz);
                 sh.material.opacity = sCfg.shadowAlpha;
             }
 
-            const sp = this.acquireSprite(spIdx++);
+            const sp = this.overlays.acquireSprite(spIdx++);
             let tex = null;
             if (state.atlasLoaded && ent.frames?.length > 0) {
                 const fr = ent.frames[Math.floor(animTime * cfg.fps) % ent.frames.length];
@@ -461,7 +388,7 @@ export class TunnelRenderer {
                 }
 
                 if (cfg.showHitboxes) {
-                    const gm = this.acquireGlowMarker(gmIdx++);
+                    const gm = this.overlays.acquireGlowMarker(gmIdx++);
                     gm.material.color.set(gCol);
                     gm.position.set(gx, gy, gz);
                 }
@@ -484,7 +411,7 @@ export class TunnelRenderer {
             }
 
             if (typeof item.hpRatio === "number") {
-                const bar = this.acquireHpBar(hpIdx++);
+                const bar = this.overlays.acquireHpBar(hpIdx++);
                 const bw = item.hpBarW || 120;
                 const bh = item.hpBarH || 14;
                 const ratio = Math.max(0, Math.min(1, item.hpRatio));
@@ -497,7 +424,7 @@ export class TunnelRenderer {
             }
 
             if (cfg.showHitboxes && ent.hitW > 0 && ent.hitH > 0) {
-                const hb = this.acquireHitbox(hbIdx++);
+                const hb = this.overlays.acquireHitbox(hbIdx++);
                 const hw = ent.hitW * sc;
                 const hh = ent.hitH * sc;
                 hb.scale.set(hw, hh, 1);
