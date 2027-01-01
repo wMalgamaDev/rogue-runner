@@ -58,8 +58,18 @@ const { refreshShop } = initShop({
 initDevMenu(() => refreshShop());
 
 
+const loadingScreen = document.getElementById('loadingScreen');
+const loaderBarFill = document.getElementById('loaderBarFill');
+const loaderStatusText = document.getElementById('loaderStatusText');
+
+function setLoaderProgress(pct, text) {
+    if (loaderBarFill) loaderBarFill.style.width = `${pct}%`;
+    if (loaderStatusText && text) loaderStatusText.textContent = text;
+}
+
 startBtn.disabled = true;
 startBtn.textContent = t('menu_loading');
+setLoaderProgress(25, 'Загрузка конфигурации...');
 
 Promise.all([
     ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0, hp: 0 })),
@@ -67,18 +77,32 @@ Promise.all([
     ProjectStorage.loadTexts().catch(() => ({})),
     ProjectStorage.listAtlases().catch(() => ({ files: [] })),
     ProjectStorage.listFonts().catch(() => ({ files: [] }))
-]).then(([sData, rawCfg, rawTexts, atlasesRes, fontsRes]) => {
+]).then(async ([sData, rawCfg, rawTexts, atlasesRes, fontsRes]) => {
+    setLoaderProgress(60, 'Применение текстов и шрифтов...');
     state.saveData = normalizeSaveData(sData);
     state.gameConfig = ensureFullConfig(rawCfg || {});
     state.texts = ensureFullTexts(rawTexts || {});
     applyStaticTexts();
     state.atlasFilesList = atlasesRes?.files || [];
     state.fontFilesList = fontsRes?.files || [];
-    applyGameFont(state.gameConfig.fontFile);
 
     if (!state.gameConfig.atlasFile && state.atlasFilesList.length > 0) {
         state.gameConfig.atlasFile = state.atlasFilesList[0];
     }
+
+    const fontReady = applyGameFont(state.gameConfig.fontFile);
+    const atlasReady = new Promise(resolve => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        loadAtlasImage(state.gameConfig.atlasFile, () => {
+            refreshDevMenu();
+            finish();
+        });
+        setTimeout(finish, 1500);
+    });
+
+    await Promise.all([fontReady, atlasReady]);
+    setLoaderProgress(100, t('menu_loading'));
 
     highScoreEl.textContent = state.saveData.highScore;
     coinsEl.textContent = state.saveData.coins;
@@ -87,8 +111,14 @@ Promise.all([
 
     resizeGameCanvas();
     refreshDevMenu();
-    loadAtlasImage(state.gameConfig.atlasFile, () => refreshDevMenu());
 
     startBtn.disabled = false;
     startBtn.textContent = t('menu_play');
+
+    requestAnimationFrame(() => {
+        if (loadingScreen) {
+            loadingScreen.classList.add('fade-out');
+            setTimeout(() => loadingScreen.classList.add('hidden'), 260);
+        }
+    });
 });

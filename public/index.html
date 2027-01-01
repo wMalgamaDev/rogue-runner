@@ -33,6 +33,24 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
             pointer-events: auto; flex-shrink: 0; margin-left: auto; background: #262626; color: #f5f5f5; border: 1px solid #525252;
             padding: 5px 10px; border-radius: 5px; font-family: monospace; font-weight: bold; font-size: 12px; cursor: pointer;
         }
+        #loadingScreen, #loadingScreen * {
+            font-family: monospace !important;
+        }
+        #loadingScreen {
+            position: absolute; inset: 0; background: #090909; z-index: 30;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            gap: 14px; padding: 24px; text-align: center;
+            transition: opacity 0.25s ease;
+        }
+        #loadingScreen.fade-out { opacity: 0; pointer-events: none; }
+        .loader-bar-wrap {
+            width: 180px; height: 8px; background: #1a1a1a; border: 1px solid #3a3a3a;
+            border-radius: 4px; overflow: hidden;
+        }
+        .loader-bar-fill {
+            width: 15%; height: 100%; background: #e5e5e5;
+            transition: width 0.2s ease;
+        }
         #overlay {
             position: absolute; inset: 0; background: rgba(10, 10, 10, 0.88);
             display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -91,6 +109,11 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
 </head>
 <body>
     <div id="appShell">
+    <div id="loadingScreen">
+        <div style="font-size:16px; font-weight:bold; letter-spacing:2px; color:#f5f5f5;">LOADING</div>
+        <div class="loader-bar-wrap"><div class="loader-bar-fill" id="loaderBarFill"></div></div>
+        <div id="loaderStatusText" style="font-size:11px; color:#8c8c8c;">Подготовка ресурсов...</div>
+    </div>
     <div id="ui">
         <div><span data-i18n="hud_score">СЧЕТ:</span> <span id="score">0</span></div>
         <div id="fpsCounter" class="hidden" style="color:#a3e635;">FPS: 60</div>

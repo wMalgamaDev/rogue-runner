@@ -13,27 +13,36 @@ export function applyGameFont(filename, scalePct = null) {
     }
     const scaleRules = `
         #ui { font-size: calc(13px * ${mult}) !important; }
-        #title { font-size: calc(28px * ${mult}) !important; }
+        #title, #pauseModal h2 { font-size: calc(28px * ${mult}) !important; }
         #stats, #shopModal { font-size: calc(13px * ${mult}) !important; }
         button.primary { font-size: calc(14px * ${mult}) !important; }
         .dev-open-btn { font-size: calc(12px * ${mult}) !important; }
     `;
     if (!filename) {
         styleEl.textContent = scaleRules;
-        return;
+        return Promise.resolve();
     }
     const url = `/fonts/${encodeURIComponent(filename)}?v=${Date.now()}`;
     styleEl.textContent = `
         @font-face {
             font-family: 'CustomGameFont';
             src: url('${url}');
-            font-display: swap;
+            font-display: block;
         }
         body, html, button, input, select, .dev-open-btn, button.primary, button.small-btn, .tab-btn, .subtab-btn {
             font-family: 'CustomGameFont', monospace !important;
         }
         ${scaleRules}
     `;
+    if (document.fonts && typeof document.fonts.load === 'function') {
+        const waitFont = Promise.all([
+            document.fonts.load("16px 'CustomGameFont'"),
+            document.fonts.ready
+        ]);
+        const timeout = new Promise(resolve => setTimeout(resolve, 1500));
+        return Promise.race([waitFont, timeout]).catch(() => {});
+    }
+    return Promise.resolve();
 }
 
 export class FontFileManager {
