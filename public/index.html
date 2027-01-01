@@ -26,7 +26,7 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
         #ui {
             position: absolute; top: 10px; left: 10px; right: 10px;
             display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px;
-            font-size: calc(13px * var(--font-scale, 1)); font-weight: bold; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 5; color: #d4d4d4;
+            font-size: calc(13px * var(--font-scale, 1)); font-weight: bold; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 18; color: #d4d4d4;
         }
         #ui > div { white-space: nowrap; }
         .dev-open-btn {
@@ -97,7 +97,10 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
         <div><span data-i18n="hud_highscore">РЕКОРД:</span> <span id="highscore">0</span></div>
         <div><span data-i18n="hud_hp">HP:</span> <span id="hp">0</span></div>
         <div><span data-i18n="hud_coins">МОНЕТЫ:</span> <span id="coins">0</span></div>
-        <button class="dev-open-btn" id="openDevBtn">DEV</button>
+        <div style="display:flex; gap:6px; margin-left:auto; pointer-events:auto;">
+            <button class="dev-open-btn hidden" id="pauseBtn" style="margin-left:0;">II</button>
+            <button class="dev-open-btn" id="openDevBtn" style="margin-left:0;">DEV</button>
+        </div>
     </div>
     <div id="overlay">
         <h1 id="title" data-i18n="menu_title">2.5D RUNNER</h1>
@@ -105,6 +108,13 @@ window.onunhandledrejection = function(e) { alert('Promise: ' + (e.reason?.messa
         <div class="row" style="justify-content:center; gap:10px; margin:0;">
             <button class="primary" id="startBtn" data-i18n="menu_play">ИГРАТЬ</button>
             <button class="primary" id="openShopBtn" data-i18n="menu_shop_btn" style="background:#262626; color:#f5f5f5; border-color:#666;">МАГАЗИН</button>
+        </div>
+    </div>
+    <div id="pauseModal" class="hidden" style="position:absolute; inset:0; background:rgba(10,10,10,0.88); z-index:14; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:20px; gap:14px; text-align:center;">
+        <h2 data-i18n="pause_title" style="font-size:20px; color:#f5f5f5;">ПАУЗА</h2>
+        <div style="display:flex; flex-direction:column; gap:10px; width:100%; max-width:220px;">
+            <button class="primary" id="resumeBtn" data-i18n="pause_resume_btn" style="width:100%;">ПРОДОЛЖИТЬ</button>
+            <button class="primary" id="pauseMenuBtn" data-i18n="pause_menu_btn" style="width:100%; background:#262626; color:#f5f5f5; border-color:#666;">В МЕНЮ</button>
         </div>
     </div>
     

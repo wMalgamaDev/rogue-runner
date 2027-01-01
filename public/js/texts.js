@@ -39,6 +39,14 @@ export const TEXT_GROUPS = [
             shop_msg_bought: { label: 'Статус: куплено', default: 'Куплена +1 жизнь! Сохранено.' },
             shop_back_btn: { label: 'Кнопка закрытия магазина', default: 'НАЗАД' }
         }
+    },
+    {
+        section: 'Пауза',
+        items: {
+            pause_title: { label: 'Заголовок паузы', default: 'ПАУЗА' },
+            pause_resume_btn: { label: 'Кнопка продолжить', default: 'ПРОДОЛЖИТЬ' },
+            pause_menu_btn: { label: 'Кнопка выхода в меню', default: 'В МЕНЮ' }
+        }
     }
 ];
 

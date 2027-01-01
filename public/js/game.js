@@ -8,6 +8,10 @@ import { spawnFixedGridRows } from './gridSpawner.js';
 
 let mainRenderer = null;
 let scoreEl, highScoreEl, coinsEl, hpEl, overlay, titleEl, statsEl, startBtn;
+const pauseBtn = document.getElementById('pauseBtn');
+const pauseModal = document.getElementById('pauseModal');
+const resumeBtn = document.getElementById('resumeBtn');
+const pauseMenuBtn = document.getElementById('pauseMenuBtn');
 let invulnTimer = 0;
 let lastHpText = '';
 let lastTimestamp = 0;
@@ -34,6 +38,12 @@ export function initGameEngine(elements) {
         lastTimestamp = 0;
         startGame();
     });
+
+    pauseBtn?.addEventListener('click', () => {
+        if (state.isPlaying) pauseGame();
+    });
+    resumeBtn?.addEventListener('click', () => resumeGame());
+    pauseMenuBtn?.addEventListener('click', () => returnToMenu());
 }
 
 export function resizeGameCanvas() {
@@ -43,13 +53,37 @@ export function resizeGameCanvas() {
     mainRenderer.resize(state.width, state.height);
 }
 
+export function isRunActive() {
+    return Boolean(overlay && overlay.classList.contains('hidden'));
+}
+
+export function pauseGame() {
+    if (!state.gameConfig || !isRunActive()) return;
+    state.isPlaying = false;
+    if (pauseBtn) pauseBtn.classList.add('hidden');
+    if (pauseModal) pauseModal.classList.remove('hidden');
+}
+
 export function resumeGame() {
-    if (!state.gameConfig || state.isPlaying) return;
-    if (overlay && !overlay.classList.contains('hidden')) return;
+    if (!state.gameConfig || state.isPlaying || !isRunActive()) return;
+    if (pauseModal) pauseModal.classList.add('hidden');
+    if (pauseBtn) pauseBtn.classList.remove('hidden');
     state.isPlaying = true;
     lastTimestamp = 0;
     resizeGameCanvas();
     requestAnimationFrame(loop);
+}
+
+export function returnToMenu() {
+    state.isPlaying = false;
+    state.objects = [];
+    resetCombatState();
+    if (pauseModal) pauseModal.classList.add('hidden');
+    if (pauseBtn) pauseBtn.classList.add('hidden');
+    if (titleEl) titleEl.textContent = t('menu_title');
+    if (statsEl) statsEl.textContent = t('menu_controls_hint');
+    if (startBtn) startBtn.textContent = t('menu_play');
+    if (overlay) overlay.classList.remove('hidden');
 }
 
 export function startGame() {
@@ -76,11 +110,15 @@ export function startGame() {
     lastHpText = '';
 
     overlay.classList.add('hidden');
+    if (pauseModal) pauseModal.classList.add('hidden');
+    if (pauseBtn) pauseBtn.classList.remove('hidden');
     requestAnimationFrame(loop);
 }
 
 async function gameOver() {
     state.isPlaying = false;
+    if (pauseModal) pauseModal.classList.add('hidden');
+    if (pauseBtn) pauseBtn.classList.add('hidden');
     const finalScore = Math.floor(state.score);
     state.saveData.runs += 1;
     state.saveData.coins += state.sessionCoins;
@@ -197,6 +235,13 @@ function setupControls() {
     });
 
     window.addEventListener('keydown', e => {
+        if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') {
+            const devModal = document.getElementById('devModal');
+            if (devModal && !devModal.classList.contains('hidden')) return;
+            if (state.isPlaying) pauseGame();
+            else if (pauseModal && !pauseModal.classList.contains('hidden')) resumeGame();
+            return;
+        }
         if (!state.isPlaying) return;
         const maxLane = Math.floor((state.gameConfig.world.laneCount || 3) / 2);
         if (e.key === 'ArrowLeft' && state.player.lane > -maxLane) state.player.lane--;

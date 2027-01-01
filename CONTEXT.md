@@ -35,11 +35,13 @@
 │   ├── texts.json             # Все игровые тексты интерфейса (HUD, меню, Game Over, магазин)
     │   └── default_config.json    # Пользовательский эталон дефолтного конфига (задаётся из Dev-меню)
     ├── atlases/                   # Загруженные PNG/JPG/WEBP атласы текстур
+├── fonts/                     # Загруженные шрифты интерфейса (TTF/OTF/WOFF/WOFF2)
     └── public/
-        ├── index.html             # Портретный мобильный контейнер (9:16), HUD (+FPS), 5-вкладочное Dev-меню + importmap
+        ├── index.html             # Портретный мобильный контейнер (9:16), HUD (+FPS, пауза II), окно паузы, 5-вкладочное Dev-меню + importmap
         └── js/
             ├── schema.js          # ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ: ENTITY_KINDS, SETTINGS_SCHEMA, дефолты
             ├── texts.js           # Единый словарь дефолтных текстов игры, функция t() и автоподстановка data-i18n
+            ├── fontLoader.js      # Загрузка, выбор, переименование, удаление и масштабирование шрифтов из fonts/
             ├── storage.js         # REST API клиент (/api/save, /api/config, /api/atlases...)
             ├── state.js           # Живое состояние игры и боя, загрузка атласа, ensureFullConfig()
             ├── threeTextures.js   # Нарезка пиксельных CanvasTexture (NearestFilter, 64x64 repeat) и фоллбэков
@@ -73,6 +75,7 @@
 * `POST /api/upload-atlas` — загрузка Base64 `{ filename, dataUrl }` в `atlases/`.
 * `POST /api/rename-atlas` — переименование `{ oldName, newName }` в `atlases/`.
 * `POST /api/delete-atlas` — удаление `{ filename }` из `atlases/`.
+* `GET /api/fonts`, `POST /api/upload-font`, `POST /api/rename-font`, `POST /api/delete-font` — управление шрифтами в `fonts/`.
 * `GET /vendor/*` — раздача файлов сборки Three.js из `node_modules/three/build/`.
 
 ## 5. Как расширять игру (Data-Driven)

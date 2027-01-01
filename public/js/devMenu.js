@@ -1,6 +1,6 @@
 import { FontFileManager } from './fontLoader.js';
 import { state, ensureFullConfig } from './state.js';
-import { resumeGame } from './game.js';
+import { pauseGame, isRunActive } from './game.js';
 import { ENTITY_KINDS, SETTINGS_SCHEMA, createEntityTemplate, buildDefaultConfig } from './schema.js';
 import { ProjectStorage } from './storage.js';
 import { AtlasFileManager } from './devAtlasManager.js';
@@ -259,9 +259,9 @@ function setupTabs(onClose = null) {
     });
 
     const devModal = document.getElementById('devModal');
-    let wasPlayingBeforeDev = false;
+    let wasRunActiveBeforeDev = false;
     document.getElementById('openDevBtn').addEventListener('click', () => {
-        wasPlayingBeforeDev = Boolean(state.isPlaying);
+        wasRunActiveBeforeDev = isRunActive();
         state.isPlaying = false;
         refreshDevMenu();
         devModal.classList.remove('hidden');
@@ -273,9 +273,9 @@ function setupTabs(onClose = null) {
         if (glowViewport) glowViewport.dispose();
         devModal.classList.add('hidden');
         if (onClose) onClose();
-        if (wasPlayingBeforeDev) {
-            wasPlayingBeforeDev = false;
-            resumeGame();
+        if (wasRunActiveBeforeDev) {
+            wasRunActiveBeforeDev = false;
+            pauseGame();
         }
     });
 }
