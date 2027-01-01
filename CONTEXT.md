@@ -8,7 +8,7 @@
 ## 2. Ключевые архитектурные принципы
 1. **Хранение данных на диске и изоляция сейва по порту**: на `devPort` прогресс (`data/save.json`), полная конфигурация (`data/config.json`) и атласы (`atlases/`) хранятся внутри проекта через REST API `server.js`; на остальных портах Dev-меню отключено, а прогресс игрока изолируется в локальном хранилище браузера (`localStorage`), не затрагивая `data/save.json`.
 2. **Единый источник правды (`public/js/schema.js`)**:
-   * Все категории сущностей (`ENTITY_KINDS`: `player`, `obstacle`, `floor`, `wall`, `ceiling`, `coin`, `decor`, `enemy`, `projectile`) и группы настроек (`SETTINGS_SCHEMA`: `world`, `physics`, `combat`, `spawn`) описаны декларативно только в `schema.js`.
+   * Все категории сущностей (`ENTITY_KINDS`: `player`, `obstacle`, `floor`, `wall`, `ceiling`, `coin`, `decor`, `enemy`, `projectile`, `destructible` — разрушаемый объект, уничтожаемый коротким тапом на полосе игрока в пределах `tapTiles` тайлов) и группы настроек (`SETTINGS_SCHEMA`: `world`, `physics`, `combat`, `spawn`) описаны декларативно только в `schema.js`.
    * UI-вкладки в `devMenu.js`, миграции дефолтов в `server.js` и проверки типов в `game.js` / `combat.js` / `devAtlasCanvas.js` генерируются автоматически из `schema.js`; единый масштаб текселей вычисляется через `getWorldPpu()` (смещения `Draw X/Y` и `Hit X/Y` в целых пикселях тайла).
 3. **Пиксель-арт, производительность и WebGL (Three.js)**:
    * `TunnelRenderer` использует непрозрачный буфер (`alpha: false`), масштаб разрешения (`renderScale`), сферическое освещение через `THREE.AmbientLight` (`ambientLight`, `lightColor`) + пул `THREE.PointLight` (с настраиваемым цветом `glowColor`, силой `glowIntensity`, смещением точки `glowX/Y/Z` и 3D-маркером при `showHitboxes`) на `MeshLambertMaterial`.
@@ -37,7 +37,7 @@
     ├── atlases/                   # Загруженные PNG/JPG/WEBP атласы текстур
 ├── fonts/                     # Загруженные шрифты интерфейса (TTF/OTF/WOFF/WOFF2)
     └── public/
-        ├── index.html             # Портретный мобильный контейнер (9:16), HUD (+FPS, пауза II), окно паузы, 5-вкладочное Dev-меню + importmap
+        ├── index.html             # Портретный мобильный контейнер (9:16), загрузочный экран, HUD (+FPS, пауза II), окно паузы, 5-вкладочное Dev-меню + importmap
         └── js/
             ├── schema.js          # ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ: ENTITY_KINDS, SETTINGS_SCHEMA, дефолты
             ├── texts.js           # Единый словарь дефолтных текстов игры, функция t() и автоподстановка data-i18n
