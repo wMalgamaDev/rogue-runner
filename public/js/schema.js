@@ -144,7 +144,8 @@ export const SETTINGS_SCHEMA = {
         { section: 'Отладка и тени', key: 'shadowAlpha', label: 'Прозрачность теней (0-1)', type: 'number', min: 0, max: 1, step: 0.05, default: 0.55 },
         { section: 'Отладка и тени', key: 'godMode', label: 'Режим бессмертия', type: 'checkbox', default: false },
         { section: 'Отладка и тени', key: 'showFps', label: 'Показывать счётчик FPS', type: 'checkbox', default: true },
-        { section: 'Отладка и тени', key: 'fullscreenOnStart', label: 'Запускать игру в фуллскрине', type: 'checkbox', default: true }
+        { section: 'Отладка и тени', key: 'fullscreenOnStart', label: 'Запускать игру в фуллскрине', type: 'checkbox', default: true },
+        { section: 'Отладка и тени', key: 'devPort', label: 'Порт для Dev-меню (0 = любой)', type: 'number', min: 0, max: 65535, step: 1, default: 3000 }
     ],
     combat: [
         { section: 'Встречи с врагами', key: 'encounterMinSec', label: 'Мин. время до врага (сек)', type: 'number', min: 0, max: 300, step: 0.5, default: 30 },

@@ -26,7 +26,7 @@
 
     rogue-runner/
     ├── package.json               # "type": "module", зависимость "three"
-    ├── server.js                  # HTTP-сервер, раздача статики, /vendor/*, REST API для data/ и atlases/
+    ├── server.js                  # HTTP-сервер (порт через argv[2]/PORT, default 3000), раздача статики, /vendor/*, REST API для data/ и atlases/, проверка devPort
     ├── AI_RULES.md                # Универсальные правила CLI-патчей, запроса контекста и работы с Git
     ├── CONTEXT.md                 # Этот файл контекста проекта
     ├── data/

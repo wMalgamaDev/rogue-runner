@@ -87,7 +87,7 @@ const { refreshShop } = initShop({
         if (hpEl) hpEl.textContent = state.saveData.hp;
     }
 });
-initDevMenu(() => refreshShop());
+let devMenuEnabled = false;
 
 
 const loadingScreen = document.getElementById('loadingScreen');
@@ -112,7 +112,21 @@ Promise.all([
 ]).then(async ([sData, rawCfg, rawTexts, atlasesRes, fontsRes]) => {
     setLoaderProgress(60, 'Применение текстов и шрифтов...');
     state.saveData = normalizeSaveData(sData);
+    const serverDevFlag = rawCfg?._devMenuAllowed;
+    if (rawCfg && '_devMenuAllowed' in rawCfg) delete rawCfg._devMenuAllowed;
     state.gameConfig = ensureFullConfig(rawCfg || {});
+
+    const cfgDevPort = Number(state.gameConfig.spawn?.devPort ?? 3000);
+    const currentPort = Number(window.location.port || (window.location.protocol === 'https:' ? 443 : 80));
+    const portMatches = !Number.isFinite(cfgDevPort) || cfgDevPort <= 0 || currentPort === cfgDevPort;
+    devMenuEnabled = serverDevFlag !== false && portMatches;
+
+    if (devMenuEnabled) {
+        initDevMenu(() => refreshShop());
+    } else {
+        document.getElementById('openDevBtn')?.remove();
+        document.getElementById('devModal')?.remove();
+    }
     state.texts = ensureFullTexts(rawTexts || {});
     applyStaticTexts();
     state.atlasFilesList = atlasesRes?.files || [];
@@ -127,7 +141,7 @@ Promise.all([
         let done = false;
         const finish = () => { if (!done) { done = true; resolve(); } };
         loadAtlasImage(state.gameConfig.atlasFile, () => {
-            refreshDevMenu();
+            if (devMenuEnabled) refreshDevMenu();
             finish();
         });
         setTimeout(finish, 1500);
@@ -142,7 +156,7 @@ Promise.all([
     refreshShop();
 
     resizeGameCanvas();
-    refreshDevMenu();
+    if (devMenuEnabled) refreshDevMenu();
 
     startBtn.disabled = false;
     startBtn.textContent = t('menu_play');

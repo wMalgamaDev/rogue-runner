@@ -46,6 +46,19 @@ function sendJson(res, code, obj) {
     res.end(JSON.stringify(obj));
 }
 
+function getRequestPort(req) {
+    const host = String(req.headers.host || '');
+    const m = host.match(/:(\d+)$/);
+    if (m) return Number(m[1]);
+    return 80;
+}
+
+function isDevPortAllowed(req, cfg) {
+    const devPort = Number(cfg?.spawn?.devPort ?? 3000);
+    if (!Number.isFinite(devPort) || devPort <= 0) return true;
+    return getRequestPort(req) === devPort;
+}
+
 function listFonts() {
     if (!fs.existsSync(FONT_DIR)) return [];
     return fs.readdirSync(FONT_DIR).filter(f => /\.(ttf|otf|woff2?)$/i.test(f));
@@ -136,10 +149,14 @@ async function boot() {
                         if (!raw.entities[k]) raw.entities[k] = defEnt;
                     }
                     fs.writeFileSync(CONFIG_FILE, JSON.stringify(raw, null, 2));
-                    return sendJson(res, 200, raw);
+                    return sendJson(res, 200, { ...raw, _devMenuAllowed: isDevPortAllowed(req, raw) });
                 }
                 if (req.method === 'POST') {
-                    fs.writeFileSync(CONFIG_FILE, JSON.stringify(JSON.parse(await readBody(req)), null, 2));
+                    const currentCfg = fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : DEFAULT_CONFIG;
+                    if (!isDevPortAllowed(req, currentCfg)) return sendJson(res, 403, { error: 'Dev-меню отключено на этом порту' });
+                    const nextCfg = JSON.parse(await readBody(req));
+                    delete nextCfg._devMenuAllowed;
+                    fs.writeFileSync(CONFIG_FILE, JSON.stringify(nextCfg, null, 2));
                     return sendJson(res, 200, { status: 'ok' });
                 }
             }
@@ -263,7 +280,8 @@ async function boot() {
         });
     }
 
-    startServer(3000);
+    const cliPort = Number(process.argv[2] || process.env.PORT);
+    startServer(Number.isFinite(cliPort) && cliPort > 0 ? cliPort : 3000);
 }
 
 boot();
