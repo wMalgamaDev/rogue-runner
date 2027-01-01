@@ -209,9 +209,11 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
         if (typeof combat.nextDelay !== 'number') combat.nextDelay = rollNextEncounterDelay();
         combat.timer += dt;
         if (combat.timer >= combat.nextDelay) {
-            const hasBlockingAhead = state.objects.some(o =>
-                (o.kind === 'obstacle' || o.kind === 'coin') && o.z >= player.z - 20
-            );
+            const hasBlockingAhead = state.objects.some(o => {
+                const ent = cfg.entities?.[o.entityKey];
+                const allowInCombat = typeof ent?.spawnDuringCombat === 'boolean' ? ent.spawnDuringCombat : (o.kind === 'decor');
+                return !allowInCombat && o.z >= player.z - 20;
+            });
             if (!hasBlockingAhead) {
                 combat.timer = 0;
                 combat.nextDelay = rollNextEncounterDelay();
@@ -229,23 +231,21 @@ export function updateCombat({ dt, step, player, playerEnt, checkCollisionFn, on
     }
 
     const tileD = Math.max(1, Number(wCfg.tileDepth) || 140);
-    const stopTiles = Math.max(1, Number(cCfg.stopTilesBeforeEnemy ?? 5));
+    const stopTiles = Math.max(1, Number(cCfg.stopTilesBeforeEnemy ?? 8));
     const stopZ = player.z + stopTiles * tileD;
+    combat.stopped = false;
+    combat.currentRunSpeed = state.speed;
 
-    if (!combat.stopped) {
+    if (combat.enemyZ > stopZ) {
         const distLeft = combat.enemyZ - stopZ;
         const smooth = Math.max(0.02, Math.min(1, Number(cCfg.stopSmoothness ?? 0.15)));
-        const brakeZone = Math.max(tileD * 2, state.speed / smooth);
-        const factor = distLeft < brakeZone ? Math.max(0.05, distLeft / brakeZone) : 1;
-        combat.currentRunSpeed = state.speed * factor;
-        combat.enemyZ -= state.speed * factor * step;
-
-        if (combat.enemyZ <= stopZ + 2) {
-            combat.enemyZ = stopZ;
-            combat.stopped = true;
-            combat.currentRunSpeed = 0;
-        }
-        return;
+        const lerpAlpha = 1 - Math.pow(1 - smooth, step);
+        const approachStep = Math.max(state.speed * 0.35 * step, distLeft * lerpAlpha);
+        combat.enemyZ = Math.max(stopZ, combat.enemyZ - approachStep);
+        if (combat.enemyZ > stopZ + 4) return;
+        combat.enemyZ = stopZ;
+    } else {
+        combat.enemyZ = stopZ;
     }
 
     const reflectMult = Math.max(0.5, Number(cCfg.reflectSpeedMult) || 1.5);

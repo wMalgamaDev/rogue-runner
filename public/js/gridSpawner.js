@@ -49,7 +49,8 @@ export function spawnFixedGridRows(lastRowRef, blockGameplaySpawns = false) {
     for (let row = lastRowRef.value + 1; row <= currentMaxRow; row++) {
         const rowZ = row * tileD - state.worldDistance;
         for (const [key, ent] of fixedEntities) {
-            if (blockGameplaySpawns && ent.kind !== 'decor') continue;
+            const allowInCombat = typeof ent.spawnDuringCombat === 'boolean' ? ent.spawnDuringCombat : (ent.kind === 'decor');
+            if (blockGameplaySpawns && !allowInCombat) continue;
             ent.placementRules.forEach((rule, rIdx) => {
                 const rawMin = Math.max(1, Math.round(Number(rule.everyMin ?? rule.every) || 1));
                 const rawMax = Math.max(rawMin, Math.round(Number(rule.everyMax ?? rule.every) || rawMin));

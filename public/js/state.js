@@ -49,6 +49,9 @@ export function ensureFullConfig(cfg) {
             if (!cfg.entities[k]) cfg.entities[k] = defEnt;
         }
         for (const ent of Object.values(cfg.entities)) {
+            if (typeof ent.spawnDuringCombat !== 'boolean') {
+                ent.spawnDuringCombat = ent.kind === 'decor';
+            }
             if (!Array.isArray(ent.placementRules)) {
                 ent.placementRules = [];
                 if (ent.tilePlacement === 'fixed') {

@@ -171,21 +171,28 @@ function pickWeightedEntity(entries) {
     return { key: lastKey, ent: lastEnt };
 }
 
-function spawnRow(decorOnly = false) {
+function isEntityAllowedInCombat(e) {
+    return typeof e.spawnDuringCombat === 'boolean' ? e.spawnDuringCombat : (e.kind === 'decor');
+}
+
+function spawnRow(combatMode = false) {
     const wCfg = state.gameConfig.world;
     const sCfg = state.gameConfig.spawn;
 
     const lanes = getAvailableLanes().sort(() => Math.random() - 0.5);
     const allEntities = Object.entries(state.gameConfig.entities);
 
-    // Используем метаданные из ENTITY_KINDS вместо захардкоженных списков
-    const obstacles = allEntities.filter(([, e]) => e.kind === 'obstacle' && e.tilePlacement !== 'fixed');
+    const obstacles = allEntities.filter(([, e]) =>
+        e.kind === 'obstacle' && e.tilePlacement !== 'fixed' && (!combatMode || isEntityAllowedInCombat(e))
+    );
     const laneExtras = allEntities.filter(([, e]) => {
         const meta = ENTITY_KINDS[e.kind];
-        return meta && !meta.isSurface && e.tilePlacement !== 'fixed' && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile';
+        return meta && !meta.isSurface && e.tilePlacement !== 'fixed'
+            && e.kind !== 'player' && e.kind !== 'obstacle' && e.kind !== 'enemy' && e.kind !== 'projectile'
+            && (!combatMode || isEntityAllowedInCombat(e));
     });
 
-    const maxObs = decorOnly ? 0 : Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
+    const maxObs = obstacles.length === 0 ? 0 : Math.min(lanes.length - 1, Math.random() < sCfg.doubleObsChance ? 2 : 1);
     for (let i = 0; i < maxObs; i++) {
         const picked = pickWeightedEntity(obstacles);
         if (picked) {
@@ -194,9 +201,8 @@ function spawnRow(decorOnly = false) {
     }
 
     const freeLane = lanes[maxObs];
-    const extrasPool = decorOnly ? laneExtras.filter(([, e]) => e.kind === 'decor') : laneExtras;
-    if (freeLane !== undefined && extrasPool.length > 0) {
-        const pickedExtra = pickWeightedEntity(extrasPool);
+    if (freeLane !== undefined && laneExtras.length > 0) {
+        const pickedExtra = pickWeightedEntity(laneExtras);
         if (pickedExtra && Math.random() < sCfg.bonusChance) {
             state.objects.push({
                 kind: pickedExtra.ent.kind,
@@ -329,17 +335,11 @@ function loop(timestamp) {
         }
     }
 
-    const isRunnerStopped = Boolean(state.combat?.stopped);
-    const runSpeed = isRunnerStopped
-        ? 0
-        : (state.combat?.active && typeof state.combat.currentRunSpeed === 'number' ? state.combat.currentRunSpeed : state.speed);
-
-    if (!isRunnerStopped) {
-        state.score += runSpeed * phys.scoreMult * step;
-        state.worldDistance += runSpeed * step;
-        if (!state.combat?.active) {
-            state.speed = Math.min(phys.maxSpeed, phys.baseSpeed + state.score * phys.speedGrowth);
-        }
+    const runSpeed = state.speed;
+    state.score += runSpeed * phys.scoreMult * step;
+    state.worldDistance += runSpeed * step;
+    if (!state.combat?.active) {
+        state.speed = Math.min(phys.maxSpeed, phys.baseSpeed + state.score * phys.speedGrowth);
     }
 
     const nextScoreStr = String(Math.floor(state.score));
@@ -374,17 +374,15 @@ function loop(timestamp) {
     }
     if (player.slideTimer > 0) player.slideTimer = Math.max(0, player.slideTimer - step);
 
-    if (!isRunnerStopped) {
-        const blockedByEnemy = isSpawningBlockedByEnemy();
-        spawnFixedGridRows(lastFixedGridRow, blockedByEnemy);
-        state.spawnTimer -= runSpeed * step;
-        if (state.spawnTimer <= 0) {
-            spawnRow(blockedByEnemy);
-            const baseSpd = Math.max(1, Number(phys.baseSpeed) || 15);
-            const speedRatio = Math.max(1, state.speed / baseSpd);
-            const distScale = Number.isFinite(Number(sCfg.spawnSpeedScale)) ? Math.max(0, Number(sCfg.spawnSpeedScale)) : 1;
-            state.spawnTimer += sCfg.spawnDist * (1 + (speedRatio - 1) * distScale);
-        }
+    const blockedByEnemy = isSpawningBlockedByEnemy();
+    spawnFixedGridRows(lastFixedGridRow, blockedByEnemy);
+    state.spawnTimer -= runSpeed * step;
+    if (state.spawnTimer <= 0) {
+        spawnRow(blockedByEnemy);
+        const baseSpd = Math.max(1, Number(phys.baseSpeed) || 15);
+        const speedRatio = Math.max(1, state.speed / baseSpd);
+        const distScale = Number.isFinite(Number(sCfg.spawnSpeedScale)) ? Math.max(0, Number(sCfg.spawnSpeedScale)) : 1;
+        state.spawnTimer += sCfg.spawnDist * (1 + (speedRatio - 1) * distScale);
     }
 
     const playerStateKey = getPlayerStateKey();
@@ -392,7 +390,7 @@ function loop(timestamp) {
 
     for (let i = state.objects.length - 1; i >= 0; i--) {
         const obj = state.objects[i];
-        if (!isRunnerStopped) obj.z -= runSpeed * step;
+        obj.z -= runSpeed * step;
 
         if (obj.z < player.z + sCfg.collisionDepth && obj.z > player.z - sCfg.collisionDepth) {
             const objEnt = state.gameConfig.entities[obj.entityKey];

@@ -140,8 +140,8 @@ export const SETTINGS_SCHEMA = {
     combat: [
         { section: 'Встречи с врагами', key: 'encounterMinSec', label: 'Мин. время до врага (сек)', type: 'number', min: 0, max: 300, step: 0.5, default: 30 },
         { section: 'Встречи с врагами', key: 'encounterMaxSec', label: 'Макс. время до врага (сек)', type: 'number', min: 0, max: 300, step: 0.5, default: 60 },
-        { section: 'Встречи с врагами', key: 'stopTilesBeforeEnemy', label: 'Остановка за N тайлов до врага', type: 'number', min: 1, max: 30, step: 0.5, default: 8 },
-        { section: 'Встречи с врагами', key: 'stopSmoothness', label: 'Плавность остановки (0.02-1)', type: 'number', min: 0.02, max: 1, step: 0.02, default: 0.15 },
+        { section: 'Встречи с врагами', key: 'stopTilesBeforeEnemy', label: 'Дистанция полёта врага (тайлов)', type: 'number', min: 1, max: 30, step: 0.5, default: 8 },
+        { section: 'Встречи с врагами', key: 'stopSmoothness', label: 'Плавность выхода врага (0.02-1)', type: 'number', min: 0.02, max: 1, step: 0.02, default: 0.15 },
         { section: 'Встречи с врагами', key: 'safeTilesBeforeEnemy', label: 'Чистая зона перед врагом (тайлов)', type: 'number', min: 0, max: 30, step: 1, default: 6 },
         { section: 'Встречи с врагами', key: 'reflectSpeedMult', label: 'Скорость отражённого снаряда (x)', type: 'number', min: 0.5, max: 5, step: 0.1, default: 1.5 },
         { section: 'Встречи с врагами', key: 'clearObstaclesOnBattle', label: 'Убирать препятствия при бое', type: 'checkbox', default: true },
@@ -174,7 +174,7 @@ export function createEntityTemplate(kind, label, custom = true, overrides = {})
         glowX: 0,
         glowY: 40,
         glowZ: 0,
-        ...(meta.hasSpawnWeight && kind !== 'enemy' && kind !== 'projectile' ? { tilePlacement: 'random', placementRules: [] } : {}),
+        ...(meta.hasSpawnWeight && kind !== 'enemy' && kind !== 'projectile' ? { tilePlacement: 'random', placementRules: [], spawnDuringCombat: kind === 'decor' } : {}),
         ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge', speedMult: 1, trajRules: [] } : {}),
         ...overrides
     };

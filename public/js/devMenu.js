@@ -353,8 +353,14 @@ function loadEntityIntoForm() {
     syncGlowRuleSelect(ent);
     if (ent.glow && glowViewport) glowViewport.render();
 
-    const fixedBlock = document.getElementById('surfaceFixedBlock');
+    const combatSpawnRow = document.getElementById('spawnDuringCombatRow');
     const canFixGrid = meta.hasSpawnWeight && ent.kind !== 'enemy' && ent.kind !== 'projectile';
+    if (combatSpawnRow) {
+        combatSpawnRow.style.display = canFixGrid ? 'flex' : 'none';
+        const cb = document.getElementById('entSpawnDuringCombat');
+        if (cb) cb.checked = typeof ent.spawnDuringCombat === 'boolean' ? ent.spawnDuringCombat : (ent.kind === 'decor');
+    }
+    const fixedBlock = document.getElementById('surfaceFixedBlock');
     if (fixedBlock) {
         fixedBlock.style.display = canFixGrid ? 'block' : 'none';
         if (canFixGrid) {
@@ -487,6 +493,12 @@ function bindEntityEvents() {
         state.textureRevision++;
         syncGlowRuleSelect(ent);
         if (ent.glow && glowViewport) glowViewport.render();
+    });
+    document.getElementById('entSpawnDuringCombat')?.addEventListener('change', e => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        if (!ent) return;
+        ent.spawnDuringCombat = e.target.checked;
+        state.textureRevision++;
     });
     document.getElementById('entProjBehavior').addEventListener('change', e => {
         const ent = state.gameConfig.entities[selectedEntityKey];

@@ -57,11 +57,14 @@ function hashCell(col, row, seed, salt) {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-export function getSurfaceCandidates(kind) {
+export function getSurfaceCandidates(kind, inCombat = false) {
     const cfg = state.gameConfig;
     if (!cfg || !cfg.entities) return [];
-    return Object.entries(cfg.entities)
-        .filter(([, ent]) => ent.kind === kind && ((ent.spawnWeight || 0) > 0 || (ent.tilePlacement === 'fixed' && Array.isArray(ent.placementRules) && ent.placementRules.length > 0)))
+    const all = Object.entries(cfg.entities)
+        .filter(([, ent]) => ent.kind === kind && ((ent.spawnWeight || 0) > 0 || (ent.tilePlacement === 'fixed' && Array.isArray(ent.placementRules) && ent.placementRules.length > 0)));
+    const filtered = inCombat ? all.filter(([, ent]) => ent.spawnDuringCombat !== false) : all;
+    const pool = filtered.length > 0 ? filtered : all;
+    return pool
         .map(([key, ent], index) => {
             const rules = Array.isArray(ent.placementRules) ? ent.placementRules.map(r => {
                 const posList = String(r.positions ?? '0')
@@ -178,7 +181,8 @@ let cachedCandidatesByKind = new Map();
 let cachedPeriodByKind = new Map();
 
 export function getRandomizedSurfaceTexture({ kind, cols, animStep, seed, salt = 1, transpose = false }) {
-    const sig = `${state.textureRevision}_${state.atlasLoaded ? 1 : 0}_${seed}`;
+    const inCombat = Boolean(state.combat?.active);
+    const sig = `${state.textureRevision}_${state.atlasLoaded ? 1 : 0}_${seed}_${inCombat ? 1 : 0}`;
 
     if (sig !== lastCacheKey) {
         for (const tex of textureCache.values()) tex.dispose();
@@ -190,7 +194,7 @@ export function getRandomizedSurfaceTexture({ kind, cols, animStep, seed, salt =
 
     let candidates = cachedCandidatesByKind.get(kind);
     if (!candidates) {
-        candidates = getSurfaceCandidates(kind);
+        candidates = getSurfaceCandidates(kind, inCombat);
         cachedCandidatesByKind.set(kind, candidates);
         cachedPeriodByKind.set(kind, state.atlasLoaded ? computeAnimPeriod(candidates) : 1);
     }
