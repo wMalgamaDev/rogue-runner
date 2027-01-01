@@ -81,6 +81,15 @@ export const ENTITY_KINDS = {
         hasSpawnWeight: true,
         defaultSize: { w: 70, h: 70 },
         defaultHit: { w: 65, h: 60, x: 0, y: 0 }
+    },
+    destructible: {
+        badge: 'ТАП-ЦЕЛЬ',
+        optionLabel: 'Разрушаемый (тап)',
+        isSurface: false,
+        hasHitbox: true,
+        hasSpawnWeight: true,
+        defaultSize: { w: 100, h: 100 },
+        defaultHit: { w: 90, h: 90, x: 0, y: 0 }
     }
 };
 
@@ -175,7 +184,7 @@ export function createEntityTemplate(kind, label, custom = true, overrides = {})
         glowY: 40,
         glowZ: 0,
         ...(meta.hasSpawnWeight && kind !== 'enemy' && kind !== 'projectile' ? { tilePlacement: 'random', placementRules: [], spawnDuringCombat: kind === 'decor' } : {}),
-        ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge', speedMult: 1, trajRules: [] } : {}),
+        ...(kind === 'enemy' ? { maxHp: 3, attackInterval: 1.4, projectileSpeed: 22, rewardCoins: 10 } : kind === 'projectile' ? { projBehavior: 'dodge', speedMult: 1, trajRules: [] } : kind === 'destructible' ? { rewardCoins: 2, rewardScore: 25, damageOnHit: true, tapTiles: 5 } : {}),
         ...overrides
     };
 }

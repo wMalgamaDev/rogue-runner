@@ -66,6 +66,7 @@ export class TunnelRenderer {
         this.shadowGeo = new THREE.CircleGeometry(1, 16);
         this.shadowGeo.rotateX(-Math.PI / 2);
         this.planeGeo = new THREE.PlaneGeometry(1, 1);
+        this.planeEdgesGeo = new THREE.EdgesGeometry(this.planeGeo);
         this.boxEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
     }
 
@@ -338,7 +339,7 @@ export class TunnelRenderer {
     acquireHitbox(idx) {
         if (!this.hitboxPool[idx]) {
             const mat = new THREE.LineBasicMaterial({ color: 0xff3b3b });
-            const line = new THREE.LineSegments(this.boxEdgesGeo, mat);
+            const line = new THREE.LineSegments(this.planeEdgesGeo, mat);
             this.billboardGroup.add(line);
             this.hitboxPool[idx] = line;
         }
@@ -379,7 +380,7 @@ export class TunnelRenderer {
         }
 
         let spIdx = 0, shIdx = 0, hbIdx = 0, hpIdx = 0, glIdx = 0, gmIdx = 0;
-        const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666", enemy: "#f87171", projectile: "#fbbf24" };
+        const kindColors = { player: "#d4d4d4", obstacle: "#a3a3a3", coin: "#e5e5e5", decor: "#666666", enemy: "#f87171", projectile: "#fbbf24", destructible: "#38bdf8" };
 
         const orderedItems = items.length > 1
             ? [...items].sort((a, b) => Math.abs((a.z ?? 0) - playerZ) - Math.abs((b.z ?? 0) - playerZ))
@@ -499,16 +500,16 @@ export class TunnelRenderer {
                 const hb = this.acquireHitbox(hbIdx++);
                 const hw = ent.hitW * sc;
                 const hh = ent.hitH * sc;
-                const hd = Math.max(10, (sCfg.collisionDepth || 25) * 2);
-                hb.scale.set(hw, hh, hd);
+                hb.scale.set(hw, hh, 1);
                 hb.position.set(
                     wx + (ent.hitX || 0) * ppu * sc,
                     wy + (ent.hitY || 0) * ppu * sc + hh / 2,
-                    wz
+                    wz + 0.5
                 );
             }
         }
 
         this.renderer.render(this.scene, this.camera);
     }
+
 }

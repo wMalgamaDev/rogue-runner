@@ -13,15 +13,45 @@ const coinsEl = document.getElementById('coins');
 const hpEl = document.getElementById('hp');
 const startBtn = document.getElementById('startBtn');
 
-function handleResize() {
-    const vh = Math.floor(window.visualViewport?.height || window.innerHeight);
-    if (vh > 0) {
-        document.documentElement.style.setProperty('--app-h', `${vh}px`);
+let lastFullViewportH = 0;
+
+function isKeyboardLikelyOpen() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag === 'TEXTAREA') return true;
+    if (tag === 'INPUT') {
+        const t = (el.type || 'text').toLowerCase();
+        return t !== 'checkbox' && t !== 'radio' && t !== 'button' && t !== 'range' && t !== 'file' && t !== 'color';
     }
-    const rect = appShell ? appShell.getBoundingClientRect() : { width: window.innerWidth, height: vh };
+    return false;
+}
+
+function handleResize() {
+    const layoutH = Math.floor(window.innerHeight || 0);
+    const visualH = Math.floor(window.visualViewport?.height || layoutH);
+    const kbdOpen = isKeyboardLikelyOpen();
+
+    if (!kbdOpen) {
+        lastFullViewportH = Math.max(layoutH, visualH);
+    } else if (lastFullViewportH <= 0) {
+        lastFullViewportH = Math.max(layoutH, visualH);
+    }
+
+    const activeH = kbdOpen ? Math.max(200, visualH) : lastFullViewportH;
+    if (lastFullViewportH > 0) {
+        document.documentElement.style.setProperty('--app-full-h', `${lastFullViewportH}px`);
+    }
+    if (activeH > 0) {
+        document.documentElement.style.setProperty('--app-h', `${activeH}px`);
+    }
+
+    const rect = appShell ? appShell.getBoundingClientRect() : { width: window.innerWidth, height: activeH };
     state.width = Math.max(1, Math.floor(rect.width));
     state.height = Math.max(1, Math.floor(rect.height));
-    resizeGameCanvas();
+    if (!kbdOpen) {
+        resizeGameCanvas();
+    }
 }
 
 function scheduleViewportSync() {
@@ -32,6 +62,8 @@ function scheduleViewportSync() {
 }
 
 window.addEventListener('resize', scheduleViewportSync);
+document.addEventListener('focusin', scheduleViewportSync);
+document.addEventListener('focusout', scheduleViewportSync);
 window.addEventListener('orientationchange', scheduleViewportSync);
 document.addEventListener('fullscreenchange', scheduleViewportSync);
 window.visualViewport?.addEventListener('resize', scheduleViewportSync);

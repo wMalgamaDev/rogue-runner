@@ -1,7 +1,7 @@
 {
   "atlasFile": "tiles.png",
   "fps": 10,
-  "showHitboxes": false,
+  "showHitboxes": true,
   "world": {
     "renderScale": 0.75,
     "fov": 68,
@@ -12,9 +12,9 @@
     "camRoll": 0,
     "camOffsetX": 0,
     "camOffsetY": 0,
-    "maxZ": 3200,
-    "fogNear": 900,
-    "fogFar": 2200,
+    "maxZ": 3000,
+    "fogNear": 1000,
+    "fogFar": 3000,
     "laneWidth": 140,
     "tileDepth": 140,
     "wallHeight": 840,
@@ -26,7 +26,7 @@
     "bgColor": "#000000",
     "fogColor": "#000000",
     "ambientLight": 0.4,
-    "lightColor": "#ffffff"
+    "lightColor": "#bfc1ff"
   },
   "physics": {
     "baseSpeed": 15,
@@ -57,7 +57,7 @@
   "combat": {
     "encounterMinSec": 15,
     "encounterMaxSec": 30,
-    "stopTilesBeforeEnemy": 7,
+    "stopTilesBeforeEnemy": 8,
     "stopSmoothness": 0.15,
     "safeTilesBeforeEnemy": 6,
     "reflectSpeedMult": 1.5,
@@ -143,7 +143,8 @@
       "hitY": 0,
       "frames": [],
       "placementRules": [],
-      "glowColor": "#ad2470"
+      "glowColor": "#ad2470",
+      "spawnDuringCombat": false
     },
     "player_jump": {
       "label": "Игрок: Прыжок (jump)",
@@ -160,7 +161,8 @@
       "hitX": 0,
       "hitY": 0,
       "frames": [],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "player_slide": {
       "label": "Игрок: Подкат (slide)",
@@ -177,7 +179,8 @@
       "hitX": 0,
       "hitY": 0,
       "frames": [],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "obstacle_block": {
       "label": "Препятствие: Блок",
@@ -201,7 +204,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "obstacle_tall": {
       "label": "Препятствие: Стена",
@@ -225,7 +229,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "obstacle_high": {
       "label": "Препятствие: Балка",
@@ -249,7 +254,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "coin": {
       "label": "Монетка",
@@ -266,7 +272,8 @@
       "hitX": 0,
       "hitY": 0,
       "frames": [],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "floor_tile": {
       "label": "Тайл пола (Базовый)",
@@ -290,7 +297,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "wall_tile": {
       "label": "Тайл стены (Базовый)",
@@ -314,7 +322,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "ceiling_tile": {
       "label": "Тайл потолка (Базовый)",
@@ -338,7 +347,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "custom_floor_1798659817539": {
       "label": "Новый (ТАЙЛ ПОЛА)",
@@ -362,7 +372,8 @@
           "h": 8
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "enemy_guardian": {
       "label": "Страж Тоннеля",
@@ -387,7 +398,8 @@
       "patternKeys": [
         "pattern_wave_reflect",
         "pattern_volley"
-      ]
+      ],
+      "spawnDuringCombat": false
     },
     "proj_low": {
       "label": "Снаряд: Низкий (прыжок)",
@@ -407,7 +419,8 @@
       "projBehavior": "dodge",
       "speedMult": 1,
       "trajRules": [],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "proj_high": {
       "label": "Снаряд: Высокий (подкат)",
@@ -427,7 +440,8 @@
       "projBehavior": "dodge",
       "speedMult": 1,
       "trajRules": [],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "proj_reflect": {
       "label": "Снаряд: Сфера (отразить!)",
@@ -447,7 +461,8 @@
       "projBehavior": "reflect",
       "speedMult": 1,
       "trajRules": [],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "custom_enemy_1798663541142": {
       "label": "Псионик",
@@ -468,7 +483,8 @@
       "attackInterval": 1.4,
       "projectileSpeed": 22,
       "rewardCoins": 10,
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "custom_projectile_1798663590127": {
       "label": "Диагональ1",
@@ -495,7 +511,8 @@
           "dir": 1
         }
       ],
-      "placementRules": []
+      "placementRules": [],
+      "spawnDuringCombat": false
     },
     "custom_decor_1798666128427": {
       "label": "Факел",
@@ -553,7 +570,8 @@
       "glowColor": "#993a62",
       "glowY": 78,
       "glowZ": 0,
-      "glowX": -27
+      "glowX": -27,
+      "spawnDuringCombat": true
     },
     "custom_decor_1798669661949": {
       "label": "Паутина",
@@ -611,7 +629,39 @@
           "glowY": 40,
           "glowZ": 0
         }
-      ]
+      ],
+      "spawnDuringCombat": true
+    },
+    "custom_destructible_1798825330636": {
+      "label": "Тап1",
+      "kind": "destructible",
+      "custom": true,
+      "spawnWeight": 50,
+      "scale": 1,
+      "drawW": 100,
+      "drawH": 100,
+      "drawX": 0,
+      "drawY": 0,
+      "hitW": 90,
+      "hitH": 90,
+      "hitX": 0,
+      "hitY": 0,
+      "frames": [],
+      "glow": true,
+      "glowIntensity": 10,
+      "glowColor": "#54ff80",
+      "glowX": 0,
+      "glowY": 40,
+      "glowZ": 0,
+      "tilePlacement": "random",
+      "placementRules": [],
+      "spawnDuringCombat": false,
+      "rewardCoins": 2,
+      "rewardScore": 25,
+      "damageOnHit": true,
+      "tapTiles": 4
     }
-  }
+  },
+  "fontFile": "PressStart2P-Regular.ttf",
+  "fontScale": 100
 }

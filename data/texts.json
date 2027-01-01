@@ -3,7 +3,7 @@
   "hud_highscore": "РЕКОРД:",
   "hud_hp": "HP:",
   "hud_coins": "МОНЕТЫ:",
-  "menu_title": "2.5D RUNNER",
+  "menu_title": "Rogue Runner",
   "menu_controls_hint": "Свайпы: Влево / Вправо / Вверх / Вниз",
   "menu_loading": "ЗАГРУЗКА...",
   "menu_play": "ИГРАТЬ",
@@ -22,5 +22,8 @@
   "shop_msg_no_coins": "Не хватает монет (нужно {price}).",
   "shop_msg_hint": "Доп. жизнь спасает от столкновения без остановки бега.",
   "shop_msg_bought": "Куплена +1 жизнь! Сохранено.",
-  "shop_back_btn": "НАЗАД"
+  "shop_back_btn": "НАЗАД",
+  "pause_title": "ПАУЗА",
+  "pause_resume_btn": "ПРОДОЛЖИТЬ",
+  "pause_menu_btn": "В МЕНЮ"
 }

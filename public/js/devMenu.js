@@ -247,7 +247,7 @@ function setupTabs(onClose = null) {
             if (btn.dataset.tab === 'tabEntities') {
                 atlasCanvas.drawAtlas();
                 atlasCanvas.drawPreview();
-            } else if (btn.dataset.tab === 'tabWorld') {
+                } else if (btn.dataset.tab === 'tabWorld') {
                 livePreviews.renderWorldViewport();
             } else if (btn.dataset.tab === 'tabCombat') {
                 if (patternEditor) patternEditor.refresh();
@@ -317,6 +317,16 @@ function loadEntityIntoForm() {
     document.getElementById('deleteEntityBtn').classList.toggle('hidden', !ent.custom);
     document.getElementById('spawnWeightField').style.display = meta.hasSpawnWeight ? 'flex' : 'none';
     document.getElementById('hitboxSettingsBlock').style.display = meta.hasHitbox ? 'block' : 'none';
+    const destrBlock = document.getElementById('destructibleSettingsBlock');
+    if (destrBlock) {
+        destrBlock.style.display = ent.kind === 'destructible' ? 'block' : 'none';
+        if (ent.kind === 'destructible') {
+            document.getElementById('entDestrCoins').value = ent.rewardCoins ?? 2;
+            document.getElementById('entDestrScore').value = ent.rewardScore ?? 25;
+            document.getElementById('entDestrTapTiles').value = ent.tapTiles ?? 5;
+            document.getElementById('entDestrDamage').checked = ent.damageOnHit !== false;
+        }
+    }
     document.getElementById('enemySettingsBlock').style.display = ent.kind === 'enemy' ? 'block' : 'none';
     document.getElementById('projectileSettingsBlock').style.display = ent.kind === 'projectile' ? 'block' : 'none';
     if (ent.kind === 'enemy') {
@@ -461,6 +471,9 @@ function bindEntityEvents() {
         ['entAttackInterval', 'attackInterval', 'float'],
         ['entProjectileSpeed', 'projectileSpeed', 'float'],
         ['entRewardCoins', 'rewardCoins', 'int'],
+        ['entDestrCoins', 'rewardCoins', 'int'],
+        ['entDestrScore', 'rewardScore', 'int'],
+        ['entDestrTapTiles', 'tapTiles', 'float'],
         ['entProjSpeedMult', 'speedMult', 'float'],
         ['entGlowIntensity', 'glowIntensity', 'float'],
         ['entGlowX', 'glowX', 'int'],
@@ -499,6 +512,10 @@ function bindEntityEvents() {
         if (!ent) return;
         ent.spawnDuringCombat = e.target.checked;
         state.textureRevision++;
+    });
+    document.getElementById('entDestrDamage')?.addEventListener('change', e => {
+        const ent = state.gameConfig.entities[selectedEntityKey];
+        if (ent) ent.damageOnHit = e.target.checked;
     });
     document.getElementById('entProjBehavior').addEventListener('change', e => {
         const ent = state.gameConfig.entities[selectedEntityKey];

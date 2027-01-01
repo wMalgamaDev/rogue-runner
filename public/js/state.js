@@ -52,6 +52,11 @@ export function ensureFullConfig(cfg) {
             if (typeof ent.spawnDuringCombat !== 'boolean') {
                 ent.spawnDuringCombat = ent.kind === 'decor';
             }
+            if (ent.kind === 'destructible') {
+                if (!Number.isFinite(Number(ent.tapTiles))) ent.tapTiles = 5;
+                delete ent.tapW; delete ent.tapH; delete ent.tapD;
+                delete ent.tapX; delete ent.tapY; delete ent.tapZ;
+            }
             if (!Array.isArray(ent.placementRules)) {
                 ent.placementRules = [];
                 if (ent.tilePlacement === 'fixed') {

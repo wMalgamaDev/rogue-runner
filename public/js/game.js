@@ -214,21 +214,71 @@ function spawnRow(combatMode = false) {
     }
 }
 
+function tryTapDestructible() {
+    if (!state.isPlaying || !state.gameConfig) return false;
+    const wCfg = state.gameConfig.world || buildDefaultGroup('world');
+    const tileD = Math.max(1, Number(wCfg.tileDepth) || 140);
+    const playerLane = state.player.lane;
+    const playerZ = state.player.z;
+
+    let bestIndex = -1;
+    let bestZ = Infinity;
+
+    for (let i = 0; i < state.objects.length; i++) {
+        const o = state.objects[i];
+        if (o.kind !== 'destructible' || o.lane !== playerLane) continue;
+        const ent = state.gameConfig.entities[o.entityKey];
+        const maxDist = Math.max(0.5, Number(ent?.tapTiles) || 5) * tileD;
+        if (o.z >= playerZ - 20 && o.z <= playerZ + maxDist && o.z < bestZ) {
+            bestZ = o.z;
+            bestIndex = i;
+        }
+    }
+
+    if (bestIndex === -1) return false;
+
+    const target = state.objects[bestIndex];
+    const ent = state.gameConfig.entities[target.entityKey];
+    state.objects.splice(bestIndex, 1);
+
+    const coinsGain = Math.max(0, Math.round(Number(ent?.rewardCoins) || 0));
+    const scoreGain = Math.max(0, Number(ent?.rewardScore) || 0);
+    if (coinsGain > 0) state.sessionCoins += coinsGain;
+    if (scoreGain > 0) state.score += scoreGain;
+    return true;
+}
+
 function setupControls() {
     let touchStartX = 0, touchStartY = 0;
+    let lastTouchTime = 0;
+    let tapConsumed = false;
 
     window.addEventListener('touchstart', e => {
+        lastTouchTime = Date.now();
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        tapConsumed = false;
+        if (!state.isPlaying) return;
+        if (e.target && e.target.closest('button, #devModal, #pauseModal, #shopModal, #overlay')) return;
+        if (tryTapDestructible()) {
+            tapConsumed = true;
+        }
     }, { passive: true });
 
     window.addEventListener('touchend', e => {
+        lastTouchTime = Date.now();
+        if (tapConsumed) {
+            tapConsumed = false;
+            return;
+        }
         if (!state.isPlaying) return;
         const phys = state.gameConfig.physics;
         const maxLane = Math.floor((state.gameConfig.world.laneCount || 3) / 2);
 
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        const dy = e.changedTouches[0].clientY - touchStartY;
+        const endX = e.changedTouches[0].clientX;
+        const endY = e.changedTouches[0].clientY;
+        const dx = endX - touchStartX;
+        const dy = endY - touchStartY;
         if (Math.abs(dx) < phys.swipeThreshold && Math.abs(dy) < phys.swipeThreshold) return;
 
         if (Math.abs(dx) > Math.abs(dy)) {
@@ -238,6 +288,13 @@ function setupControls() {
             if (dy < 0) jump();
             if (dy > 0) slide();
         }
+    });
+
+    window.addEventListener('mousedown', e => {
+        if (Date.now() - lastTouchTime < 500) return;
+        if (!state.isPlaying || e.button !== 0) return;
+        if (e.target && e.target.closest('button, #devModal, #pauseModal, #shopModal, #overlay')) return;
+        tryTapDestructible();
     });
 
     window.addEventListener('keydown', e => {
@@ -402,6 +459,10 @@ function loop(timestamp) {
                     state.objects.splice(i, 1);
                     continue;
                 } else if (obj.kind === 'obstacle' && !sCfg.godMode && invulnTimer <= 0) {
+                    state.objects.splice(i, 1);
+                    if (handlePlayerHit()) return;
+                    continue;
+                } else if (obj.kind === 'destructible' && objEnt.damageOnHit !== false && !sCfg.godMode && invulnTimer <= 0) {
                     state.objects.splice(i, 1);
                     if (handlePlayerHit()) return;
                     continue;
