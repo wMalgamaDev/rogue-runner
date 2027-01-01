@@ -9,10 +9,28 @@ export const ProjectStorage = {
             body: JSON.stringify(texts)
         });
     },
+    _useLocalSave: false,
+    _localSaveKey: 'rogue_runner_player_save_v1',
+    setSaveMode(useLocal) {
+        this._useLocalSave = Boolean(useLocal);
+    },
     async loadSave() {
+        if (this._useLocalSave) {
+            try {
+                const raw = window.localStorage.getItem(this._localSaveKey);
+                if (raw) return JSON.parse(raw);
+            } catch (_) {}
+            return { highScore: 0, coins: 0, runs: 0, hp: 0 };
+        }
         return (await fetch('/api/save')).json();
     },
     async writeSave(data) {
+        if (this._useLocalSave) {
+            try {
+                window.localStorage.setItem(this._localSaveKey, JSON.stringify(data));
+            } catch (_) {}
+            return;
+        }
         await fetch('/api/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

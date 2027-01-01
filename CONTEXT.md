@@ -6,7 +6,7 @@
 При работе с проектом обязательно соблюдать правила из `AI_RULES.md` (CLI-патчи одной командой через heredoc, запрос файлов через `head`, запрет на автокоммиты).
 
 ## 2. Ключевые архитектурные принципы
-1. **Хранение данных на диске (без `localStorage`)**: прогресс (`data/save.json`), полная конфигурация (`data/config.json`) и атласы (`atlases/`) хранятся внутри проекта через REST API `server.js` (с прицелом на замену `storage.js` на `@capacitor/filesystem`).
+1. **Хранение данных на диске и изоляция сейва по порту**: на `devPort` прогресс (`data/save.json`), полная конфигурация (`data/config.json`) и атласы (`atlases/`) хранятся внутри проекта через REST API `server.js`; на остальных портах Dev-меню отключено, а прогресс игрока изолируется в локальном хранилище браузера (`localStorage`), не затрагивая `data/save.json`.
 2. **Единый источник правды (`public/js/schema.js`)**:
    * Все категории сущностей (`ENTITY_KINDS`: `player`, `obstacle`, `floor`, `wall`, `ceiling`, `coin`, `decor`, `enemy`, `projectile`) и группы настроек (`SETTINGS_SCHEMA`: `world`, `physics`, `combat`, `spawn`) описаны декларативно только в `schema.js`.
    * UI-вкладки в `devMenu.js`, миграции дефолтов в `server.js` и проверки типов в `game.js` / `combat.js` / `devAtlasCanvas.js` генерируются автоматически из `schema.js`; единый масштаб текселей вычисляется через `getWorldPpu()` (смещения `Draw X/Y` и `Hit X/Y` в целых пикселях тайла).

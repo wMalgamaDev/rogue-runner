@@ -104,14 +104,12 @@ startBtn.textContent = t('menu_loading');
 setLoaderProgress(25, 'Загрузка конфигурации...');
 
 Promise.all([
-    ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0, hp: 0 })),
     ProjectStorage.loadConfig().catch(() => ({})),
     ProjectStorage.loadTexts().catch(() => ({})),
     ProjectStorage.listAtlases().catch(() => ({ files: [] })),
     ProjectStorage.listFonts().catch(() => ({ files: [] }))
-]).then(async ([sData, rawCfg, rawTexts, atlasesRes, fontsRes]) => {
+]).then(async ([rawCfg, rawTexts, atlasesRes, fontsRes]) => {
     setLoaderProgress(60, 'Применение текстов и шрифтов...');
-    state.saveData = normalizeSaveData(sData);
     const serverDevFlag = rawCfg?._devMenuAllowed;
     if (rawCfg && '_devMenuAllowed' in rawCfg) delete rawCfg._devMenuAllowed;
     state.gameConfig = ensureFullConfig(rawCfg || {});
@@ -120,6 +118,10 @@ Promise.all([
     const currentPort = Number(window.location.port || (window.location.protocol === 'https:' ? 443 : 80));
     const portMatches = !Number.isFinite(cfgDevPort) || cfgDevPort <= 0 || currentPort === cfgDevPort;
     devMenuEnabled = serverDevFlag !== false && portMatches;
+
+    ProjectStorage.setSaveMode(!devMenuEnabled);
+    const sData = await ProjectStorage.loadSave().catch(() => ({ highScore: 0, coins: 0, runs: 0, hp: 0 }));
+    state.saveData = normalizeSaveData(sData);
 
     if (devMenuEnabled) {
         initDevMenu(() => refreshShop());

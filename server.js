@@ -115,6 +115,11 @@ async function boot() {
             }
 
             if (urlPath === '/api/save') {
+                const currentCfg = fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : DEFAULT_CONFIG;
+                if (!isDevPortAllowed(req, currentCfg)) {
+                    if (req.method === 'GET') return sendJson(res, 200, { highScore: 0, coins: 0, runs: 0, hp: 0 });
+                    return sendJson(res, 403, { error: 'Серверный сейв доступен только на devPort' });
+                }
                 if (req.method === 'GET') {
                     const rawSave = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
                     return sendJson(res, 200, { highScore: 0, coins: 0, runs: 0, hp: 0, ...rawSave });
