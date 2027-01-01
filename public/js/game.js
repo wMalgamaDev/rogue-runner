@@ -43,6 +43,15 @@ export function resizeGameCanvas() {
     mainRenderer.resize(state.width, state.height);
 }
 
+export function resumeGame() {
+    if (!state.gameConfig || state.isPlaying) return;
+    if (overlay && !overlay.classList.contains('hidden')) return;
+    state.isPlaying = true;
+    lastTimestamp = 0;
+    resizeGameCanvas();
+    requestAnimationFrame(loop);
+}
+
 export function startGame() {
     if (!state.gameConfig) return;
     const phys = state.gameConfig.physics || buildDefaultGroup('physics');

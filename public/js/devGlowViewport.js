@@ -73,6 +73,7 @@ export class GlowOrbitViewport {
 
     dispose() {
         if (this.renderer) {
+            try { this.renderer.forceContextLoss(); } catch (_) {}
             this.renderer.dispose();
             this.renderer = null;
         }

@@ -87,6 +87,7 @@ export class DevLivePreviews {
         }
         for (const key of ['worldRenderer', 'spawnRenderer', 'combatRenderer', 'projRenderer']) {
             if (this[key]) {
+                try { this[key].renderer.forceContextLoss(); } catch (_) {}
                 this[key].renderer.dispose();
                 this[key] = null;
             }
